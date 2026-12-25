@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { db, history, dayKey, hour } from "@/lib/db";
+import AddPick from "@/components/AddPick";
 import { train, predict, totals, LABELS } from "@/lib/calcul";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,14 @@ export default async function Match({ params }: { params: Promise<{ id: string }
 
       <h2>Goluri și rezultat{p?.lowData ? " (puține date, orientativ)" : ""}</h2>
       <div className="box">
-        {p ? Object.entries(LABELS).map(([k, label]) => <Row key={k} a={label} b={p[k as keyof typeof LABELS] + "%"} />)
+        {p ? Object.entries(LABELS).map(([k, label]) => (
+          <div className="row" key={k}>
+            <span className="teams">{label}</span>
+            <b>{p[k as keyof typeof LABELS]}%</b>
+            {m.status === "NS" && <AddPick pick={{ fixture_id: m.id, pick: k, probability: p[k as keyof typeof LABELS],
+              name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
+          </div>
+        ))
            : <Row a="Date insuficiente" b="" />}
       </div>
 

@@ -1,1 +1,102 @@
-export default function Page() { return <p>În curând.</p>; }
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { sb } from "@/lib/client";
+import { Pick, readDraft, saveDraft } from "@/components/AddPick";
+import { LABELS } from "@/lib/calcul";
+
+const WIN: Record<string, (h: number, a: number) => boolean> = {
+  home: (h, a) => h > a, draw: (h, a) => h === a, away: (h, a) => h < a,
+  over15: (h, a) => h + a > 1, over25: (h, a) => h + a > 2, over35: (h, a) => h + a > 3,
+  gg: (h, a) => h > 0 && a > 0,
+};
+const label = (k: string) => LABELS[k as keyof typeof LABELS];
+const chance = (d: Pick[]) => (d.reduce((s, x) => s * (x.probability / 100), 1) * 100).toFixed(1);
+const mark = (i: any) => {
+  const f = i.fixtures;
+  return f.home_goals === null ? "⏳" : WIN[i.pick](f.home_goals, f.away_goals) ? "✅" : "❌";
+};
+
+export default function Tickets() {
+  const [draft, setDraft] = useState<Pick[]>([]);
+  const [tickets, setTickets] = useState<any[]>([]);
+  const [logged, setLogged] = useState(false);
+  const [auto, setAuto] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  const set = (d: Pick[], isAuto = false) => { setDraft(d); setAuto(isAuto); saveDraft(d); };
+
+  async function load() {
+    const { data } = await sb.auth.getSession();
+    setLogged(!!data.session);
+    if (!data.session) return;
+    const r = await sb.from("tickets").select("*, ticket_items(*, fixtures(*))")
+      .order("created_at", { ascending: false }).limit(30);
+    setTickets(r.data ?? []);
+  }
+  useEffect(() => { setDraft(readDraft()); load(); }, []);
+
+  async function generate(n: number) {
+    setMsg("Se generează...");
+    try {
+      const list: Pick[] = await (await fetch("/api/auto")).json();
+      const free = list.filter((x) => Date.parse(x.kickoff) > Date.now()).slice(0, n);
+      set(free, true);
+      setMsg(free.length ? "" : "Nu sunt destule meciuri în următoarele 48 de ore.");
+    } catch { setMsg("Nu am putut genera biletul. Încearcă din nou."); }
+  }
+
+  async function save() {
+    if (draft.some((x) => Date.parse(x.kickoff) <= Date.now()))
+      return setMsg("Scoate meciurile care au început deja.");
+    const t = await sb.from("tickets").insert({ auto }).select().single();
+    if (t.error) return setMsg(t.error.message);
+    const r = await sb.from("ticket_items").insert(draft.map((x) => ({
+      ticket_id: t.data.id, fixture_id: x.fixture_id, pick: x.pick, probability: x.probability,
+    })));
+    if (r.error) { await sb.from("tickets").delete().eq("id", t.data.id); return setMsg(r.error.message); }
+    set([]); setMsg("Bilet salvat."); load();
+  }
+
+  return (
+    <>
+      <h2>Generează automat</h2>
+      <div className="days">
+        {[3, 5, 8].map((n) => <button key={n} onClick={() => generate(n)}>{n} meciuri</button>)}
+      </div>
+
+      <h2>Biletul în lucru</h2>
+      <div className="box">
+        {draft.map((x) => (
+          <div className="row" key={x.fixture_id}>
+            <span className="teams">{x.name}<br /><small>{label(x.pick)} · {x.probability}%</small></span>
+            <button onClick={() => set(draft.filter((y) => y !== x), auto)}>✕</button>
+          </div>
+        ))}
+        {!draft.length && <div className="row">Deschide un meci și apasă + sau generează automat.</div>}
+      </div>
+      {draft.length > 0 && <p>Șansa estimată să iasă tot biletul: <b>{chance(draft)}%</b></p>}
+      {draft.length > 0 && (logged
+        ? <button onClick={save}>Salvează biletul</button>
+        : <Link href="/login"><b>Intră în cont ca să îl salvezi</b></Link>)}
+      <p>{msg}</p>
+
+      <h2>Biletele mele {logged && <Link href="/login">(cont)</Link>}</h2>
+      {!logged && <p><Link href="/login">Intră în cont</Link> ca să vezi biletele salvate.</p>}
+      {tickets.map((t) => (
+        <div className="box" key={t.id} style={{ marginBottom: 10 }}>
+          <div className="row">
+            <b>{new Date(t.created_at).toLocaleDateString("ro-RO")}{t.auto ? " · automat" : ""}</b>
+            <button onClick={async () => { await sb.from("tickets").delete().eq("id", t.id); load(); }}>Șterge</button>
+          </div>
+          {t.ticket_items.map((i: any) => (
+            <div className="row" key={i.id}>
+              <span className="teams">{i.fixtures.home_name} – {i.fixtures.away_name}<br /><small>{label(i.pick)}</small></span>
+              <span>{mark(i)}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}

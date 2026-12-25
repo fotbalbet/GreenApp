@@ -1,26 +1,13 @@
 import Link from "next/link";
-import { db, history, dayKey, hour } from "@/lib/db";
-import { train, predict, LABELS } from "@/lib/calcul";
+import { dayKey, hour } from "@/lib/db";
+import { LABELS } from "@/lib/calcul";
+import { bestPicks } from "@/lib/best";
 
 export const revalidate = 900; // recalculat cel mult o dată la 15 minute
 export const maxDuration = 60;
 
 export default async function Top() {
-  const { data } = await db().from("fixtures").select("*")
-    .eq("status", "NS")
-    .gt("kickoff", new Date().toISOString())
-    .lt("kickoff", new Date(Date.now() + 2 * 864e5).toISOString())
-    .order("kickoff").limit(400);
-  const list = data ?? [];
-  const ids = [...new Set(list.map((m) => m.league_id as number))];
-  const models = new Map(await Promise.all(ids.map(async (l) => [l, train(await history(l))] as const)));
-
-  const best = list.flatMap((m) => {
-    const p = predict(models.get(m.league_id)!, m.home_id, m.away_id);
-    if (!p || p.lowData) return [];
-    const k = (["home", "away", "over25", "gg"] as const).reduce((a, b) => (p[b] > p[a] ? b : a));
-    return [{ m, k, v: p[k] }];
-  }).sort((a, b) => b.v - a.v).slice(0, 15);
+  const best = await bestPicks();
 
   return (
     <>
