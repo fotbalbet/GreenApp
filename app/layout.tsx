@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import Link from "next/link";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "GreenApp",
@@ -6,12 +8,24 @@ export const metadata: Metadata = {
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "GreenApp" },
 };
-export const viewport: Viewport = { themeColor: "#0c5c3a" };
+export const viewport: Viewport = { themeColor: "#0c5c3a", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ro">
-      <body style={{ margin: 0, padding: 16, fontFamily: "system-ui, sans-serif" }}>{children}</body>
+      <body>
+        <header>GreenApp</header>
+        <main>
+          {children}
+          <footer>18+. Procentele sunt estimări, nu garanții.</footer>
+        </main>
+        <nav>
+          <Link href="/">Meciuri</Link>
+          <Link href="/top">Top 15</Link>
+          <Link href="/bilete">Bilete</Link>
+          <Link href="/chat">Chat</Link>
+        </nav>
+      </body>
     </html>
   );
 }

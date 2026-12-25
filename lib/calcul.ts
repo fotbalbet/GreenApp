@@ -1,0 +1,75 @@
+const HALF_LIFE = 180, SHRINK = 5;
+
+function poisson(l: number, max: number) {
+  const p = [Math.exp(-l)];
+  for (let k = 1; k <= max; k++) p.push((p[k - 1] * l) / k);
+  return p;
+}
+const pct = (x: number) => Math.round(Math.min(x, 1) * 1000) / 10;
+
+export function train(matches: any[]) {
+  const data = matches.map((m) => ({ ...m, w: 0.5 ** ((Date.now() - Date.parse(m.kickoff)) / 864e5 / HALF_LIFE) }));
+  const total = data.reduce((s, m) => s + m.w, 0) || 1;
+  const muH = data.reduce((s, m) => s + m.w * m.home_goals, 0) / total;
+  const muA = data.reduce((s, m) => s + m.w * m.away_goals, 0) / total;
+  const att: Record<number, number> = {}, def: Record<number, number> = {}, games: Record<number, number> = {};
+  for (const m of data)
+    for (const t of [m.home_id, m.away_id]) {
+      att[t] = def[t] = 1;
+      games[t] = (games[t] ?? 0) + 1;
+    }
+  for (let i = 0; i < 25; i++)
+    for (const attack of [true, false]) {
+      const got: Record<number, number> = {}, exp: Record<number, number> = {};
+      for (const t in att) got[t] = exp[t] = SHRINK;
+      const other = attack ? def : att;
+      for (const m of data) {
+        got[m.home_id] += m.w * (attack ? m.home_goals : m.away_goals);
+        exp[m.home_id] += m.w * (attack ? muH : muA) * other[m.away_id];
+        got[m.away_id] += m.w * (attack ? m.away_goals : m.home_goals);
+        exp[m.away_id] += m.w * (attack ? muA : muH) * other[m.home_id];
+      }
+      for (const t in att) (attack ? att : def)[t] = got[t] / exp[t];
+    }
+  return { muH, muA, att, def, games };
+}
+
+export function predict(m: ReturnType<typeof train>, home: number, away: number) {
+  if (!m.games[home] || !m.games[away]) return null;
+  const ph = poisson(m.muH * m.att[home] * m.def[away], 12);
+  const pa = poisson(m.muA * m.att[away] * m.def[home], 12);
+  const r = { home: 0, draw: 0, away: 0, over15: 0, over25: 0, over35: 0, gg: 0 };
+  let sum = 0;
+  ph.forEach((a, i) => pa.forEach((b, j) => {
+    const p = a * b;
+    sum += p;
+    if (i > j) r.home += p; else if (i === j) r.draw += p; else r.away += p;
+    if (i + j > 1) r.over15 += p;
+    if (i + j > 2) r.over25 += p;
+    if (i + j > 3) r.over35 += p;
+    if (i && j) r.gg += p;
+  }));
+  for (const k of Object.keys(r) as (keyof typeof r)[]) r[k] = pct(r[k] / sum);
+  return { ...r, lowData: Math.min(m.games[home], m.games[away]) < 8 };
+}
+
+export const LABELS = {
+  home: "1 (gazde)", draw: "X (egal)", away: "2 (oaspeți)", over15: "Peste 1.5 goluri",
+  over25: "Peste 2.5 goluri", over35: "Peste 3.5 goluri", gg: "Ambele marchează",
+} as const;
+
+// Cornere, cartonașe, șuturi: media dintre ce face o echipă și ce primește adversara
+export function totals(list: any[], home: number, away: number, kind: "corners" | "cards" | "shots", lines: number[]) {
+  const avg = (team: number, own: boolean) => {
+    const v = list
+      .filter((m) => (m.home_id === team || m.away_id === team) && m["home_" + kind] !== null)
+      .slice(0, 15)
+      .map((m) => m[((m.home_id === team) === own ? "home_" : "away_") + kind] as number);
+    return v.length < 5 ? null : v.reduce((a, b) => a + b, 0) / v.length;
+  };
+  const a = avg(home, true), b = avg(away, false), c = avg(away, true), d = avg(home, false);
+  if (a === null || b === null || c === null || d === null) return null;
+  const l = (a + b + c + d) / 2;
+  const p = poisson(l, Math.ceil(Math.max(...lines)));
+  return lines.map((line) => ({ line, p: pct(1 - p.slice(0, Math.floor(line) + 1).reduce((s, x) => s + x, 0)) }));
+}

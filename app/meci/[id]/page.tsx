@@ -1,0 +1,59 @@
+import { notFound } from "next/navigation";
+import { db, history, dayKey, hour } from "@/lib/db";
+import { train, predict, totals, LABELS } from "@/lib/calcul";
+
+export const dynamic = "force-dynamic";
+
+const Row = ({ a, b }: { a: string; b: string }) => (
+  <div className="row"><span>{a}</span><b>{b}</b></div>
+);
+
+export default async function Match({ params }: { params: Promise<{ id: string }> }) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id)) notFound();
+  const { data: m } = await db().from("fixtures").select("*").eq("id", id).maybeSingle();
+  if (!m) notFound();
+  // doar meciuri de dinaintea acestuia
+  const past = (await history(m.league_id)).filter((x) => x.kickoff < m.kickoff);
+  const p = predict(train(past), m.home_id, m.away_id);
+  const extra = [
+    ["Cornere", totals(past, m.home_id, m.away_id, "corners", [8.5, 9.5, 10.5])],
+    ["Cartonașe", totals(past, m.home_id, m.away_id, "cards", [3.5, 4.5, 5.5])],
+    ["Șuturi", totals(past, m.home_id, m.away_id, "shots", [21.5, 24.5])],
+  ] as const;
+
+  return (
+    <>
+      <h1>{m.home_name} – {m.away_name}</h1>
+      <p>{dayKey(m.kickoff).split("-").reverse().join(".")}, {hour(m.kickoff)}
+        {m.home_goals !== null && ` · ${m.home_goals}-${m.away_goals}`}</p>
+
+      <h2>Goluri și rezultat{p?.lowData ? " (puține date, orientativ)" : ""}</h2>
+      <div className="box">
+        {p ? Object.entries(LABELS).map(([k, label]) => <Row key={k} a={label} b={p[k as keyof typeof LABELS] + "%"} />)
+           : <Row a="Date insuficiente" b="" />}
+      </div>
+
+      {extra.map(([title, lines]) => (
+        <section key={title}>
+          <h2>{title}</h2>
+          <div className="box">
+            {lines ? lines.map((x) => <Row key={x.line} a={`Peste ${x.line}`} b={x.p + "%"} />)
+                   : <Row a="Date insuficiente momentan" b="" />}
+          </div>
+        </section>
+      ))}
+
+      {[[m.home_id, m.home_name], [m.away_id, m.away_name]].map(([team, name]) => (
+        <section key={team}>
+          <h2>Ultimele 5: {name}</h2>
+          <div className="box">
+            {past.filter((x) => x.home_id === team || x.away_id === team).slice(0, 5).map((x) => (
+              <Row key={x.id} a={`${x.home_name} – ${x.away_name}`} b={`${x.home_goals}-${x.away_goals}`} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}
