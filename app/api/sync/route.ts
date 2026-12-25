@@ -20,31 +20,34 @@ export async function GET(req: Request) {
   let matches = 0, stats = 0;
 
   try {
-    const current = (await api("/leagues?current=true")).filter((x) => LEAGUES.includes(x.league.id));
+    // cu &only=stats sare peste meciuri și aduce doar statisticile
+    if (url.searchParams.get("only") !== "stats") {
+      const current = (await api("/leagues?current=true")).filter((x) => LEAGUES.includes(x.league.id));
 
-    for (const item of current) {
-      const season: number = item.seasons.find((s: any) => s.current).year;
-      try {
-        check(await db.from("leagues").upsert({
-          id: item.league.id, name: item.league.name, country: item.country.name, season,
-        }));
-        const seasons = url.searchParams.has("prev") ? [season - 1, season] : [season];
-        for (const s of seasons) {
-          const list = await api(`/fixtures?league=${item.league.id}&season=${s}`);
-          const rows = list.map((f) => ({
-            id: f.fixture.id, league_id: item.league.id, kickoff: f.fixture.date,
-            status: f.fixture.status.short,
-            home_id: f.teams.home.id, home_name: f.teams.home.name,
-            away_id: f.teams.away.id, away_name: f.teams.away.name,
-            // scorul după 90 de minute
-            home_goals: f.score.fulltime.home, away_goals: f.score.fulltime.away,
-            updated_at: new Date().toISOString(),
+      for (const item of current) {
+        const season: number = item.seasons.find((s: any) => s.current).year;
+        try {
+          check(await db.from("leagues").upsert({
+            id: item.league.id, name: item.league.name, country: item.country.name, season,
           }));
-          if (rows.length) check(await db.from("fixtures").upsert(rows));
-          matches += rows.length;
+          const seasons = url.searchParams.has("prev") ? [season - 1, season] : [season];
+          for (const s of seasons) {
+            const list = await api(`/fixtures?league=${item.league.id}&season=${s}`);
+            const rows = list.map((f) => ({
+              id: f.fixture.id, league_id: item.league.id, kickoff: f.fixture.date,
+              status: f.fixture.status.short,
+              home_id: f.teams.home.id, home_name: f.teams.home.name,
+              away_id: f.teams.away.id, away_name: f.teams.away.name,
+              // scorul după 90 de minute
+              home_goals: f.score.fulltime.home, away_goals: f.score.fulltime.away,
+              updated_at: new Date().toISOString(),
+            }));
+            if (rows.length) check(await db.from("fixtures").upsert(rows));
+            matches += rows.length;
+          }
+        } catch (e) {
+          failed.push(`${item.league.name}: ${(e as Error).message}`);
         }
-      } catch (e) {
-        failed.push(`${item.league.name}: ${(e as Error).message}`);
       }
     }
 
