@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { db, history, dayKey, hour } from "@/lib/db";
 import { TeamStar } from "@/components/fav";
+import TeamStats from "@/components/TeamStats";
 import AddPick from "@/components/AddPick";
 import { train, predict, totals, LABELS } from "@/lib/calcul";
 
@@ -56,6 +57,8 @@ export default async function Match({ params }: { params: Promise<{ id: string }
           </div>
         </section>
       ))}
+
+      <TeamStats m={m} past={past} />
 
       {[[m.home_id, m.home_name], [m.away_id, m.away_name]].map(([team, name]) => (
         <section key={team}>

@@ -1,0 +1,68 @@
+import { db, dayKey } from "@/lib/db";
+
+const COLORS = { V: "#1f9d55", E: "#8a8f8c", "Î": "#d64545" };
+
+export default async function TeamStats({ m, past }: { m: any; past: any[] }) {
+  const teams: [number, string][] = [[m.home_id, m.home_name], [m.away_id, m.away_name]];
+  const games = (id: number) => past.filter((x) => x.home_id === id || x.away_id === id);
+  const goals = (x: any, id: number) =>
+    x.home_id === id ? [x.home_goals, x.away_goals] : [x.away_goals, x.home_goals];
+
+  // medii pe ultimele 15 meciuri din listă
+  const averages = (list: any[], id: number) => {
+    const l = list.slice(0, 15);
+    if (!l.length) return "–";
+    const sum = [0, 0];
+    for (const x of l) goals(x, id).forEach((g, i) => (sum[i] += g));
+    return `${(sum[0] / l.length).toFixed(2)} / ${(sum[1] / l.length).toFixed(2)}`;
+  };
+
+  // meciuri directe, din toate competițiile
+  const { data: h2h } = await db().from("fixtures").select("*")
+    .or(`and(home_id.eq.${m.home_id},away_id.eq.${m.away_id}),and(home_id.eq.${m.away_id},away_id.eq.${m.home_id})`)
+    .not("home_goals", "is", null).lt("kickoff", m.kickoff)
+    .order("kickoff", { ascending: false }).limit(6);
+
+  return (
+    <>
+      <h2>Forma (ultimele 5, cel mai recent primul)</h2>
+      <div className="box">
+        {teams.map(([id, name]) => (
+          <div className="row" key={id}>
+            <span className="teams">{name}</span>
+            <span>
+              {games(id).slice(0, 5).map((x) => {
+                const [f, a] = goals(x, id);
+                const r = f > a ? "V" : f === a ? "E" : "Î";
+                return <b key={x.id} style={{ display: "inline-block", width: 22, marginLeft: 3, textAlign: "center",
+                  borderRadius: 4, color: "#fff", background: COLORS[r] }}>{r}</b>;
+              })}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <h2>Goluri marcate / primite pe meci</h2>
+      {teams.map(([id, name]) => (
+        <div className="box" key={id} style={{ marginBottom: 8 }}>
+          <div className="row"><b>{name}</b></div>
+          <div className="row"><span>Total</span><b>{averages(games(id), id)}</b></div>
+          <div className="row"><span>Acasă</span><b>{averages(past.filter((x) => x.home_id === id), id)}</b></div>
+          <div className="row"><span>Deplasare</span><b>{averages(past.filter((x) => x.away_id === id), id)}</b></div>
+        </div>
+      ))}
+
+      <h2>Meciuri directe</h2>
+      <div className="box">
+        {(h2h ?? []).map((x) => (
+          <div className="row" key={x.id}>
+            <span className="teams">{x.home_name} – {x.away_name}<br />
+              <small>{dayKey(x.kickoff).split("-").reverse().join(".")}</small></span>
+            <b>{x.home_goals}-{x.away_goals}</b>
+          </div>
+        ))}
+        {!h2h?.length && <div className="row">Nu există meciuri directe în date.</div>}
+      </div>
+    </>
+  );
+}
