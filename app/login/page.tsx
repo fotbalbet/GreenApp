@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Notify from "@/components/Notify";
 import { sb } from "@/lib/client";
 
 export default function Login() {
@@ -31,6 +32,7 @@ export default function Login() {
     <>
       <p>Ești conectat ca {user}.</p>
       <p><a href="/bilete"><b>Vezi biletele</b></a></p>
+      <Notify />
       <button onClick={async () => { await sb.auth.signOut(); setUser(null); }}>Deconectare</button>
       <p><button onClick={async () => {
         if (msg !== "confirm") return setMsg("confirm");
