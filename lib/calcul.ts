@@ -7,8 +7,8 @@ function poisson(l: number, max: number) {
 }
 const pct = (x: number) => Math.round(Math.min(x, 1) * 1000) / 10;
 
-export function train(matches: any[]) {
-  const data = matches.map((m) => ({ ...m, w: 0.5 ** ((Date.now() - Date.parse(m.kickoff)) / 864e5 / HALF_LIFE) }));
+export function train(matches: any[], asOf = Date.now()) {
+  const data = matches.map((m) => ({ ...m, w: 0.5 ** ((asOf - Date.parse(m.kickoff)) / 864e5 / HALF_LIFE) }));
   const total = data.reduce((s, m) => s + m.w, 0) || 1;
   const muH = data.reduce((s, m) => s + m.w * m.home_goals, 0) / total;
   const muA = data.reduce((s, m) => s + m.w * m.away_goals, 0) / total;

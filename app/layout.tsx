@@ -17,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header>GreenApp</header>
         <main>
           {children}
-          <footer>18+. Procentele sunt estimări, nu garanții. <Link href="/confidentialitate">Confidențialitate</Link></footer>
+          <footer>18+. Procentele sunt estimări, nu garanții. <Link href="/acuratete">Acuratețe</Link> · <Link href="/confidentialitate">Confidențialitate</Link></footer>
         </main>
         <nav>
           <Link href="/">Meciuri</Link>
