@@ -3,6 +3,22 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { sb } from "@/lib/client";
 
+const EMOJI = ["😀","😂","🤣","😎","🤔","😭","😡","🙏","👍","👎","👏","💪","🔥","⚽","🥅","🏆","💰","🍀","✅","❌"];
+const STICKERS: Record<string, [string, string, string]> = {
+  gol: ["⚽", "GOOOL!", "#0c5c3a"], verde: ["💰", "PE VERDE", "#1f9d55"], rosu: ["💔", "PE ROȘU", "#c0392b"],
+  foc: ["🔥", "BILET DE FOC", "#d35400"], ultimul: ["🙏", "HAI, ULTIMUL!", "#2c5aa0"],
+  ungol: ["🤦", "PENTRU UN GOL", "#6c4a9c"], var: ["📺", "VAR...", "#444c56"], noroc: ["🍀", "BAFTĂ!", "#2e7d32"],
+};
+const Sticker = ({ id }: { id: string }) => {
+  const [icon, text, color] = STICKERS[id];
+  return (
+    <span style={{ display: "inline-block", textAlign: "center", background: color, color: "#fff", borderRadius: 16,
+      padding: "8px 14px", marginTop: 4, fontWeight: 800 }}>
+      <span style={{ display: "block", fontSize: 40 }}>{icon}</span>{text}
+    </span>
+  );
+};
+
 export default function Chat() {
   const [list, setList] = useState<any[]>([]);
   const [uid, setUid] = useState<string | null>(null);
@@ -10,6 +26,7 @@ export default function Chat() {
   const [admin, setAdmin] = useState(false);
   const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
+  const [panel, setPanel] = useState<"" | "emoji" | "sticker">("");
 
   async function load() {
     const { data, error } = await sb.from("messages").select("*, profiles(nickname)")
@@ -56,6 +73,12 @@ export default function Chat() {
     } catch { setMsg("Nu am putut trimite poza."); }
   }
 
+  async function sticker(id: string) {
+    const r = await sb.from("messages").insert({ body: `[sticker:${id}]` });
+    setMsg(r.error ? r.error.message : "");
+    if (!r.error) { setPanel(""); load(); }
+  }
+
   async function send() {
     const body = text.trim();
     if (!body) return;
@@ -79,7 +102,8 @@ export default function Chat() {
           <div className="row" key={m.id}>
             <span className="teams" style={{ overflowWrap: "anywhere" }}>
               <small>{m.profiles?.nickname} · {new Date(m.created_at).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}</small>
-              <br />{m.body}
+              <br />{STICKERS[m.body.match(/^\[sticker:(\w+)\]$/)?.[1] ?? ""]
+                ? <Sticker id={m.body.slice(9, -1)} /> : m.body}
               {m.image && <a href={sb.storage.from("chat").getPublicUrl(m.image).data.publicUrl} target="_blank">
                 <img src={sb.storage.from("chat").getPublicUrl(m.image).data.publicUrl} alt="Poză din chat"
                   style={{ display: "block", maxWidth: "100%", maxHeight: 320, borderRadius: 8, marginTop: 4 }} /></a>}
@@ -96,6 +120,17 @@ export default function Chat() {
             placeholder={nick === "" ? "Alege-ți o poreclă" : "Scrie un mesaj"}
             onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} />
           <button onClick={send}>{nick === "" ? "Salvează porecla" : "Trimite"}</button>
+          {nick && <div className="days">
+            <button onClick={() => setPanel(panel === "emoji" ? "" : "emoji")}>😀 Emoji</button>
+            <button onClick={() => setPanel(panel === "sticker" ? "" : "sticker")}>🏷️ Stickere</button>
+          </div>}
+          {panel === "emoji" && <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+            {EMOJI.map((e) => <button key={e} style={{ fontSize: 22, padding: "4px 8px" }}
+              onClick={() => setText((t) => (t + e).slice(0, 500))}>{e}</button>)}
+          </div>}
+          {panel === "sticker" && <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {Object.keys(STICKERS).map((id) => <button key={id} onClick={() => sticker(id)}><Sticker id={id} /></button>)}
+          </div>}
           {nick && <label>📷 Trimite poză <input type="file" accept="image/*"
             onChange={(e) => { const x = e.target.files?.[0]; if (x) photo(x); e.target.value = ""; }} /></label>}
         </div>
