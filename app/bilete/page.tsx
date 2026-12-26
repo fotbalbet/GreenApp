@@ -28,7 +28,7 @@ export default function Tickets() {
     const { data } = await sb.auth.getSession();
     setLogged(!!data.session);
     if (!data.session) return;
-    const r = await sb.from("tickets").select("*, ticket_items(*, fixtures(*))")
+    const r = await sb.from("tickets").select("*, ticket_items(*, fixtures(*, leagues(name, country)))")
       .order("created_at", { ascending: false }).limit(30);
     setTickets(r.data ?? []);
   }
@@ -106,7 +106,10 @@ export default function Tickets() {
           </div>
           {t.ticket_items.map((i: any) => (
             <div className="row" key={i.id}>
-              <span className="teams">{i.fixtures.home_name} – {i.fixtures.away_name}<br /><small>{label(i.pick)}</small>
+              <span className="teams">
+                <small>{i.fixtures.leagues?.country}: {i.fixtures.leagues?.name} · {new Date(i.fixtures.kickoff).toLocaleString("ro-RO",
+                  { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small><br />
+                {i.fixtures.home_name} – {i.fixtures.away_name}<br /><small>{label(i.pick)}</small>
                 {isLive(i.fixtures) && <><br /><b style={{ color: "#d64545" }}>
                   {minute(i.fixtures)} · {i.fixtures.live_home}-{i.fixtures.live_away}</b></>}</span>
               <span>{mark(i)}</span>
