@@ -25,7 +25,7 @@ export default function Banca() {
     setLogged(!!data.session);
     if (!data.session) return;
     const b = await sb.from("bankrolls").select("start_amount").maybeSingle();
-    const t = await sb.from("tickets").select("*, ticket_items(pick, fixtures(home_goals, away_goals))")
+    const t = await sb.from("tickets").select("*, ticket_items(pick, fixtures(home_goals, away_goals, home_corners, away_corners, home_cards, away_cards))")
       .not("stake", "is", null).not("odds", "is", null).order("created_at", { ascending: false }).limit(1000);
     if (b.error || t.error) return setMsg((b.error || t.error)!.message);
     const s = Number(b.data?.start_amount ?? 0);

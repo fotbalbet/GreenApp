@@ -1,5 +1,5 @@
 import { db, history } from "@/lib/db";
-import { train, predict, LABELS } from "@/lib/calcul";
+import { train, predict, totals, pickLabel, LABELS } from "@/lib/calcul";
 
 export const revalidate = 86400; // recalculat o dată pe zi
 export const maxDuration = 300;
@@ -16,6 +16,7 @@ export default async function Accuracy() {
   const { data: leagues } = await db().from("leagues").select("id");
   const rows: { k: Key; p: number; ok: boolean }[] = [];
   const matches = new Set<number>();
+  const extra: { k: string; p: number; ok: boolean }[] = [];
 
   await Promise.all((leagues ?? []).map(async (l) => {
     const all = await history(l.id);
@@ -24,8 +25,14 @@ export default async function Accuracy() {
       const test = all.filter((m) => Date.parse(m.kickoff) >= from && Date.parse(m.kickoff) < from + WEEK);
       if (!test.length) continue;
       // modelul vede doar meciurile de dinaintea săptămânii testate
-      const model = train(all.filter((m) => Date.parse(m.kickoff) < from), from);
+      const prior = all.filter((m) => Date.parse(m.kickoff) < from);
+      const model = train(prior, from);
       for (const m of test) {
+        for (const [kind, lines] of [["corners", [8.5, 9.5, 10.5]], ["cards", [3.5, 4.5, 5.5]]] as const) {
+          if (m["home_" + kind] === null) continue;
+          for (const x of totals(prior, m.home_id, m.away_id, kind, [...lines]) ?? [])
+            extra.push({ k: `${kind}_${x.line}`, p: x.p, ok: m["home_" + kind] + m["away_" + kind] > x.line });
+        }
         const p = predict(model, m.home_id, m.away_id);
         if (!p || p.lowData) continue;
         matches.add(m.id);
@@ -35,7 +42,7 @@ export default async function Accuracy() {
     }
   }));
 
-  const table = (title: string, groups: [string, typeof rows][]) => (
+  const table = (title: string, groups: [string, { p: number; ok: boolean }[]][]) => (
     <>
       <h2>{title}</h2>
       <div className="box">
@@ -60,6 +67,9 @@ export default async function Accuracy() {
           [b > 100 ? "80% și peste" : `${a}–${b}%`, rows.filter((r) => r.p >= a && r.p < b)]))}
       {table("După tipul de pronostic (doar cele de minimum 60%)",
         (Object.keys(LABELS) as Key[]).map((k) => [LABELS[k], rows.filter((r) => r.k === k && r.p >= 60)]))}
+      {table("Cornere și cartonașe",
+        ["corners_8.5", "corners_9.5", "corners_10.5", "cards_3.5", "cards_4.5", "cards_5.5"]
+          .map((k) => [pickLabel(k), extra.filter((r) => r.k === k)]))}
     </>
   );
 }

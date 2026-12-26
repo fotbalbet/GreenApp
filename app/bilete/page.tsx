@@ -3,18 +3,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { sb } from "@/lib/client";
 import { Pick, readDraft, saveDraft } from "@/components/AddPick";
-import { LABELS } from "@/lib/calcul";
+import { pickLabel as label } from "@/lib/calcul";
+import { itemResult } from "@/lib/result";
 
-const WIN: Record<string, (h: number, a: number) => boolean> = {
-  home: (h, a) => h > a, draw: (h, a) => h === a, away: (h, a) => h < a,
-  over15: (h, a) => h + a > 1, over25: (h, a) => h + a > 2, over35: (h, a) => h + a > 3,
-  gg: (h, a) => h > 0 && a > 0,
-};
-const label = (k: string) => LABELS[k as keyof typeof LABELS];
 const chance = (d: Pick[]) => (d.reduce((s, x) => s * (x.probability / 100), 1) * 100).toFixed(1);
 const mark = (i: any) => {
-  const f = i.fixtures;
-  return f.home_goals === null ? "⏳" : WIN[i.pick](f.home_goals, f.away_goals) ? "✅" : "❌";
+  const r = itemResult(i);
+  return r === null ? "⏳" : r ? "✅" : "❌";
 };
 
 export default function Tickets() {

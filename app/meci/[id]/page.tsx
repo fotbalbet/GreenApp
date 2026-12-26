@@ -52,7 +52,15 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         <section key={title}>
           <h2>{title}</h2>
           <div className="box">
-            {lines ? lines.map((x) => <Row key={x.line} a={`Peste ${x.line}`} b={x.p + "%"} />)
+            {lines ? lines.map((x) => (
+              <div className="row" key={x.line}>
+                <span className="teams">Peste {x.line}</span>
+                <b>{x.p}%</b>
+                {m.status === "NS" && title !== "Șuturi" && <AddPick pick={{ fixture_id: m.id,
+                  pick: `${title === "Cornere" ? "corners" : "cards"}_${x.line}`, probability: x.p,
+                  name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
+              </div>
+            ))
                    : <Row a="Date insuficiente momentan" b="" />}
           </div>
         </section>

@@ -58,6 +58,13 @@ export const LABELS = {
   over25: "Peste 2.5 goluri", over35: "Peste 3.5 goluri", gg: "Ambele marchează",
 } as const;
 
+// eticheta unui pronostic; cornerele și cartonașele au forma "corners_8.5"
+export function pickLabel(k: string): string {
+  const [kind, line] = k.split("_");
+  if (!line) return LABELS[k as keyof typeof LABELS];
+  return `Peste ${line} ${kind === "corners" ? "cornere" : "cartonașe"}`;
+}
+
 // Cornere, cartonașe, șuturi: media dintre ce face o echipă și ce primește adversara
 export function totals(list: any[], home: number, away: number, kind: "corners" | "cards" | "shots", lines: number[]) {
   const avg = (team: number, own: boolean) => {
