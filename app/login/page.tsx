@@ -32,6 +32,17 @@ export default function Login() {
       <p>Ești conectat ca {user}.</p>
       <p><a href="/bilete"><b>Vezi biletele</b></a></p>
       <button onClick={async () => { await sb.auth.signOut(); setUser(null); }}>Deconectare</button>
+      <p><button onClick={async () => {
+        if (msg !== "confirm") return setMsg("confirm");
+        const { data } = await sb.auth.getSession();
+        const r = await fetch("/api/delete-account", {
+          method: "POST", headers: { authorization: `Bearer ${data.session?.access_token}` },
+        });
+        if (!r.ok) return setMsg("Nu am putut șterge contul.");
+        await sb.auth.signOut({ scope: "local" });
+        setMsg(""); setUser(null);
+      }}>{msg === "confirm" ? "Apasă din nou: ștergere definitivă" : "Șterge contul"}</button></p>
+      {msg !== "confirm" && <p>{msg}</p>}
     </>
   );
   return (
@@ -43,6 +54,7 @@ export default function Login() {
       <input placeholder="Poreclă (doar la cont nou)" value={nickname} onChange={(e) => setNickname(e.target.value)} />
       <button onClick={() => go(true)}>Creează cont</button>
       <p>{msg}</p>
+      <p><small>Prin crearea contului confirmi că ai peste 18 ani. <a href="/confidentialitate">Confidențialitate</a></small></p>
     </div>
   );
 }
