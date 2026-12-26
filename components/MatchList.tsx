@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useFav, Logo } from "@/components/fav";
 
@@ -10,6 +10,16 @@ export default function MatchList({ matches }: { matches: any[] }) {
   const [q, setQ] = useState("");
   const [league, setLeague] = useState(0);
   const [onlyFav, setOnlyFav] = useState(false);
+  // ligile închise se țin minte pe dispozitiv
+  const [closed, setClosed] = useState<number[]>([]);
+  useEffect(() => {
+    try { setClosed(JSON.parse(localStorage.getItem("closed") || "[]")); } catch {}
+  }, []);
+  const flip = (id: number) => {
+    const next = closed.includes(id) ? closed.filter((x) => x !== id) : [...closed, id];
+    setClosed(next);
+    try { localStorage.setItem("closed", JSON.stringify(next)); } catch {}
+  };
 
   const isFav = (m: any) =>
     fav.leagues.includes(m.league_id) || fav.teams.includes(m.home_id) || fav.teams.includes(m.away_id);
@@ -37,13 +47,17 @@ export default function MatchList({ matches }: { matches: any[] }) {
       {!shown.length && <p>Niciun meci pentru filtrele alese.</p>}
       {sorted.map(([id, list]) => (
         <section key={id}>
-          <h2>
+          <h2 style={{ display: "flex", alignItems: "center" }}>
             <button onClick={() => toggle("leagues", id)} style={{ padding: "2px 8px", marginRight: 8 }}>
               {fav.leagues.includes(id) ? "★" : "☆"}
             </button>
-            <Logo type="leagues" id={id} />{names.get(id)}
+            <span onClick={() => flip(id)} style={{ flex: 1, cursor: "pointer" }}>
+              <Logo type="leagues" id={id} />{names.get(id)} ({list.length})
+            </span>
+            <button onClick={() => flip(id)} aria-expanded={!closed.includes(id)} aria-label="Deschide sau închide liga"
+              style={{ padding: "2px 12px" }}>{closed.includes(id) && !q.trim() ? "▸" : "▾"}</button>
           </h2>
-          <div className="box">
+          {(!closed.includes(id) || q.trim() !== "") && <div className="box">
             {[...list].sort((a, b) => Number(isFav(b)) - Number(isFav(a))).map((m) => (
               <Link key={m.id} href={`/meci/${m.id}`} className="row">
                 <span className="time">{m.home_goals === null ? m.time : "Final"}</span>
@@ -54,7 +68,7 @@ export default function MatchList({ matches }: { matches: any[] }) {
                 <b>{m.home_goals ?? ""}<br />{m.away_goals ?? ""}</b>
               </Link>
             ))}
-          </div>
+          </div>}
         </section>
       ))}
     </>
