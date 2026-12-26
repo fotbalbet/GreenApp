@@ -35,7 +35,7 @@ export async function GET(req: Request) {
             const list = await api(`/fixtures?league=${item.league.id}&season=${s}`);
             const rows = list.map((f) => ({
               id: f.fixture.id, league_id: item.league.id, kickoff: f.fixture.date,
-              status: f.fixture.status.short,
+              status: f.fixture.status.short, referee: f.fixture.referee?.split(",")[0] ?? null,
               home_id: f.teams.home.id, home_name: f.teams.home.name,
               away_id: f.teams.away.id, away_name: f.teams.away.name,
               // scorul după 90 de minute

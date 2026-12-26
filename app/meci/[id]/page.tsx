@@ -4,6 +4,7 @@ import { TeamStar } from "@/components/fav";
 import TeamStats from "@/components/TeamStats";
 import LiveRefresh from "@/components/LiveRefresh";
 import { isLive, minute } from "@/lib/live";
+import MatchExtra from "@/components/MatchExtra";
 import AddPick from "@/components/AddPick";
 import { train, predict, totals, LABELS } from "@/lib/calcul";
 
@@ -72,6 +73,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         </section>
       ))}
 
+      <MatchExtra m={m} />
       <TeamStats m={m} past={past} />
 
       {[[m.home_id, m.home_name], [m.away_id, m.away_name]].map(([team, name]) => (

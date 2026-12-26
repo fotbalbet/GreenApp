@@ -1,0 +1,27 @@
+import { admin, push } from "@/lib/server";
+import { dayKey } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export async function GET(req: Request) {
+  const secret = process.env.SYNC_SECRET;
+  if (!secret || new URL(req.url).searchParams.get("key") !== secret)
+    return Response.json({ error: "Acces interzis" }, { status: 401 });
+  const db = admin();
+  const { data } = await db.from("fixtures").select("*").gt("kickoff", new Date().toISOString())
+    .lt("kickoff", new Date(Date.now() + 864e5).toISOString()).limit(1000);
+  const today = (data ?? []).filter((m) => dayKey(m.kickoff) === dayKey(Date.now()));
+  if (!today.length) return Response.json({ sent: 0 });
+
+  const subs = await db.from("push_subscriptions").select("user_id");
+  const favs = await db.from("favorites").select("user_id, teams");
+  for (const user of new Set((subs.data ?? []).map((s) => s.user_id))) {
+    const teams: number[] = favs.data?.find((f) => f.user_id === user)?.teams ?? [];
+    const mine = today.filter((m) => teams.includes(m.home_id) || teams.includes(m.away_id));
+    await push(user, "GreenApp: azi", mine.length
+      ? "Favoritele tale: " + mine.slice(0, 3).map((m) => `${m.home_name} – ${m.away_name}`).join(", ")
+      : `${today.length} meciuri. Vezi procentele zilei.`, mine.length ? "/" : "/top");
+  }
+  return Response.json({ matches: today.length });
+}
