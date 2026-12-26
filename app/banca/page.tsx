@@ -2,8 +2,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { sb } from "@/lib/client";
-import { result, profit } from "@/lib/result";
+import { result, profit, itemResult } from "@/lib/result";
 
+const kind = (p: string) => p.startsWith("corners") ? "Cornere" : p.startsWith("cards") ? "Cartonașe"
+  : ["home", "draw", "away"].includes(p) ? "1X2" : "Goluri";
+const KINDS = ["Goluri", "1X2", "Cornere", "Cartonașe"];
 const num = (s: string) => Number(s.replace(",", "."));
 const lei = (x: number) => x.toFixed(2) + " lei";
 const roi = (list: any[]) => {
@@ -25,7 +28,7 @@ export default function Banca() {
     setLogged(!!data.session);
     if (!data.session) return;
     const b = await sb.from("bankrolls").select("start_amount").maybeSingle();
-    const t = await sb.from("tickets").select("*, ticket_items(pick, fixtures(home_goals, away_goals, home_corners, away_corners, home_cards, away_cards))")
+    const t = await sb.from("tickets").select("*, ticket_items(pick, probability, fixtures(home_goals, away_goals, home_corners, away_corners, home_cards, away_cards))")
       .not("stake", "is", null).not("odds", "is", null).order("created_at", { ascending: false }).limit(1000);
     if (b.error || t.error) return setMsg((b.error || t.error)!.message);
     const s = Number(b.data?.start_amount ?? 0);
@@ -76,6 +79,26 @@ export default function Banca() {
         {([["Sub 2", 0, 2], ["2–5", 2, 5], ["5–10", 5, 10], ["10+", 10, Infinity]] as const).map(([name, a, b]) => {
           const x = roi(tickets.filter((t) => t.odds >= a && t.odds < b));
           return row(`${name} (${x.n} bilete)`, x.n ? `${x.r.toFixed(1)}% · ${lei(x.p)}` : "–");
+        })}
+      </div>
+
+      <h2>Rata de reușită pe selecții</h2>
+      <div className="box">
+        {KINDS.map((k) => {
+          const l = tickets.flatMap((t) => t.ticket_items).filter((i: any) => kind(i.pick) === k && itemResult(i) !== null);
+          return row(`${k} (${l.length})`, l.length
+            ? `${(l.filter(itemResult).length / l.length * 100).toFixed(0)}% ieșite · estimat ${(l.reduce((s: number, i: any) => s + Number(i.probability), 0) / l.length).toFixed(0)}%`
+            : "–");
+        })}
+      </div>
+      <h2>ROI pe tipul biletului</h2>
+      <div className="box">
+        {[...KINDS, "Combinat", "Din afara site-ului"].map((k) => {
+          const x = roi(tickets.filter((t) => {
+            const set = [...new Set(t.ticket_items.map((i: any) => kind(i.pick)))];
+            return (!set.length ? "Din afara site-ului" : set.length > 1 ? "Combinat" : set[0]) === k;
+          }));
+          return row(`${k} (${x.n} bilete)`, x.n ? `${x.r.toFixed(1)}% · ${lei(x.p)}` : "–");
         })}
       </div>
 

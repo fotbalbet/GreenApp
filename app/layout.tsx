@@ -14,7 +14,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ro">
       <body>
-        <header>GreenApp</header>
+        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          GreenApp
+          <span style={{ fontSize: 15 }}><Link href="/macheta">⭐ Macheta</Link>{"   "}
+            <Link href="/live" style={{ marginLeft: 14 }}>🔴 Live</Link></span>
+        </header>
         <main>
           {children}
           <footer>18+. Procentele sunt estimări, nu garanții. Scorurile live pot avea o mică întârziere. <Link href="/acuratete">Acuratețe</Link> · <Link href="/confidentialitate">Confidențialitate</Link></footer>

@@ -1,5 +1,5 @@
 import { admin } from "@/lib/server";
-import { api, LEAGUES } from "@/lib/api-football";
+import { api, stat, LEAGUES } from "@/lib/api-football";
 import { LIVE } from "@/lib/live";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,23 @@ export async function GET(req: Request) {
       status: f.fixture.status.short, elapsed: f.fixture.status.elapsed,
       live_home: f.goals.home, live_away: f.goals.away,
     }).eq("id", f.fixture.id);
+
+  // statistici live doar pentru meciurile postate în secțiunea Live
+  const posted = await db.from("admin_picks").select("fixture_id").eq("section", "live")
+    .in("fixture_id", live.map((f) => f.fixture.id));
+  for (const id of new Set((posted.data ?? []).map((p) => p.fixture_id))) {
+    const res = await api(`/fixtures/statistics?fixture=${id}`);
+    const match = live.find((f) => f.fixture.id === id);
+    const home = res.find((t) => t.team.id === match.teams.home.id);
+    const away = res.find((t) => t.team.id !== match.teams.home.id);
+    if (!home || !away) continue;
+    const pair = (type: string) => [stat(home, type), stat(away, type)];
+    const stats = {
+      "Cornere": pair("Corner Kicks"), "Cartonașe galbene": pair("Yellow Cards"),
+      "Șuturi": pair("Total Shots"), "Șuturi pe poartă": pair("Shots on Goal"),
+    };
+    await db.from("fixtures").update({ live_stats: stats }).eq("id", id);
+  }
 
   // cele care nu mai apar live: aducem starea finală
   const seen = new Set(live.map((f) => f.fixture.id));

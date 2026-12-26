@@ -37,6 +37,25 @@ export default function Chat() {
 
   useEffect(() => { window.scrollTo(0, document.body.scrollHeight); }, [list.length]);
 
+  async function photo(file: File) {
+    setMsg("Se încarcă...");
+    try {
+      // micșorează poza (scoate și datele ascunse, ex. locația)
+      const img = await createImageBitmap(file);
+      const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), "image/jpeg", 0.8));
+      const path = `${uid}/${Date.now()}.jpg`;
+      const up = await sb.storage.from("chat").upload(path, blob, { contentType: "image/jpeg" });
+      if (up.error) return setMsg(up.error.message);
+      const r = await sb.from("messages").insert({ body: text.trim() || "📷", image: path });
+      if (r.error) { await sb.storage.from("chat").remove([path]); return setMsg(r.error.message); }
+      setText(""); setMsg(""); load();
+    } catch { setMsg("Nu am putut trimite poza."); }
+  }
+
   async function send() {
     const body = text.trim();
     if (!body) return;
@@ -61,9 +80,12 @@ export default function Chat() {
             <span className="teams" style={{ overflowWrap: "anywhere" }}>
               <small>{m.profiles?.nickname} · {new Date(m.created_at).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" })}</small>
               <br />{m.body}
+              {m.image && <a href={sb.storage.from("chat").getPublicUrl(m.image).data.publicUrl} target="_blank">
+                <img src={sb.storage.from("chat").getPublicUrl(m.image).data.publicUrl} alt="Poză din chat"
+                  style={{ display: "block", maxWidth: "100%", maxHeight: 320, borderRadius: 8, marginTop: 4 }} /></a>}
             </span>
             {(admin || m.user_id === uid) &&
-              <button onClick={async () => { await sb.from("messages").delete().eq("id", m.id); load(); }}>✕</button>}
+              <button onClick={async () => { if (m.image) await sb.storage.from("chat").remove([m.image]); await sb.from("messages").delete().eq("id", m.id); load(); }}>✕</button>}
           </div>
         ))}
         {!list.length && <div className="row">Niciun mesaj încă.</div>}
@@ -74,6 +96,8 @@ export default function Chat() {
             placeholder={nick === "" ? "Alege-ți o poreclă" : "Scrie un mesaj"}
             onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} />
           <button onClick={send}>{nick === "" ? "Salvează porecla" : "Trimite"}</button>
+          {nick && <label>📷 Trimite poză <input type="file" accept="image/*"
+            onChange={(e) => { const x = e.target.files?.[0]; if (x) photo(x); e.target.value = ""; }} /></label>}
         </div>
       ) : <p><Link href="/login"><b>Intră în cont ca să scrii</b></Link></p>}
       <p>{msg}</p>
