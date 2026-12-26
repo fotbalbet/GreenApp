@@ -40,7 +40,13 @@ export default function Tickets() {
     setMsg("Se generează...");
     try {
       const list: Pick[] = await (await fetch("/api/auto")).json();
-      const free = list.filter((x) => Date.parse(x.kickoff) > Date.now()).slice(0, n);
+      const pool = list.filter((x) => Date.parse(x.kickoff) > Date.now());
+      // amestecă Top 15, apoi ia n meciuri
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const free = pool.slice(0, n);
       set(free, true);
       setMsg(free.length ? "" : "Nu sunt destule meciuri în următoarele 48 de ore.");
     } catch { setMsg("Nu am putut genera biletul. Încearcă din nou."); }
@@ -62,7 +68,7 @@ export default function Tickets() {
     <>
       <h2>Generează automat</h2>
       <div className="days">
-        {[3, 5, 8].map((n) => <button key={n} onClick={() => generate(n)}>{n} meciuri</button>)}
+        {[3, 5, 8, 10, 12, 15].map((n) => <button key={n} onClick={() => generate(n)}>{n} meciuri</button>)}
       </div>
 
       <h2>Biletul în lucru</h2>
