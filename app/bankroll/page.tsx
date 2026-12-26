@@ -26,6 +26,7 @@ export default function Bankroll() {
   return (
     <div className="form">
       <h2>Cât să pun?</h2>
+      <p><a href="/banca"><b>Banca mea și ROI →</b></a></p>
       <input inputMode="decimal" placeholder="Bankroll (lei)" value={bank}
         onChange={(e) => { setBank(e.target.value); try { localStorage.setItem("bank", e.target.value); } catch {} }} />
       <input inputMode="decimal" placeholder="Cota totală (ex: 3.00)" value={odds} onChange={(e) => setOdds(e.target.value)} />

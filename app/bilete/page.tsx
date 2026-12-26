@@ -23,6 +23,8 @@ export default function Tickets() {
   const [logged, setLogged] = useState(false);
   const [auto, setAuto] = useState(false);
   const [msg, setMsg] = useState("");
+  const [odds, setOdds] = useState("");
+  const [stake, setStake] = useState("");
 
   const set = (d: Pick[], isAuto = false) => { setDraft(d); setAuto(isAuto); saveDraft(d); };
 
@@ -55,13 +57,15 @@ export default function Tickets() {
   async function save() {
     if (draft.some((x) => Date.parse(x.kickoff) <= Date.now()))
       return setMsg("Scoate meciurile care au început deja.");
-    const t = await sb.from("tickets").insert({ auto }).select().single();
+    const o = Number(odds.replace(",", ".")), m = Number(stake.replace(",", "."));
+    if ((odds || stake) && !(o > 1 && m > 0)) return setMsg("Completează corect și cota, și miza.");
+    const t = await sb.from("tickets").insert({ auto, odds: o || null, stake: m || null }).select().single();
     if (t.error) return setMsg(t.error.message);
     const r = await sb.from("ticket_items").insert(draft.map((x) => ({
       ticket_id: t.data.id, fixture_id: x.fixture_id, pick: x.pick, probability: x.probability,
     })));
     if (r.error) { await sb.from("tickets").delete().eq("id", t.data.id); return setMsg(r.error.message); }
-    set([]); setMsg("Bilet salvat."); load();
+    set([]); setOdds(""); setStake(""); setMsg("Bilet salvat."); load();
   }
 
   return (
@@ -83,16 +87,21 @@ export default function Tickets() {
       </div>
       {draft.length > 0 && <p>Șansa estimată să iasă tot biletul: <b>{chance(draft)}%</b></p>}
       {draft.length > 0 && (logged
-        ? <button onClick={save}>Salvează biletul</button>
+        ? <div className="form">
+            <input inputMode="decimal" placeholder="Cota de la agenție" value={odds} onChange={(e) => setOdds(e.target.value)} />
+            <input inputMode="decimal" placeholder="Miza (lei)" value={stake} onChange={(e) => setStake(e.target.value)} />
+            <button onClick={save}>Salvează biletul</button>
+          </div>
         : <Link href="/login"><b>Intră în cont ca să îl salvezi</b></Link>)}
       <p>{msg}</p>
+      <p><Link href="/banca"><b>Banca mea și ROI</b></Link></p>
 
       <h2>Biletele mele {logged && <Link href="/login">(cont)</Link>}</h2>
       {!logged && <p><Link href="/login">Intră în cont</Link> ca să vezi biletele salvate.</p>}
       {tickets.map((t) => (
         <div className="box" key={t.id} style={{ marginBottom: 10 }}>
           <div className="row">
-            <b>{new Date(t.created_at).toLocaleDateString("ro-RO")}{t.auto ? " · automat" : ""}</b>
+            <b>{new Date(t.created_at).toLocaleDateString("ro-RO")}{t.auto ? " · automat" : ""}{t.odds ? ` · cota ${t.odds} · ${t.stake} lei` : ""}</b>
             <button onClick={async () => { await sb.from("tickets").delete().eq("id", t.id); load(); }}>Șterge</button>
           </div>
           {t.ticket_items.map((i: any) => (
