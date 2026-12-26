@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LiveRefresh from "@/components/LiveRefresh";
 import MatchList from "@/components/MatchList";
 import { db, dayKey, hour, TZ } from "@/lib/db";
 
@@ -27,6 +28,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           return <Link key={k} href={`/?d=${k}`} className={k === d ? "on" : ""}>{name}</Link>;
         })}
       </div>
+      <LiveRefresh />
       <MatchList key={d} matches={matches} />
     </>
   );

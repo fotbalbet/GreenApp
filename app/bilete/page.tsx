@@ -4,6 +4,7 @@ import Link from "next/link";
 import { sb } from "@/lib/client";
 import { Pick, readDraft, saveDraft } from "@/components/AddPick";
 import { pickLabel as label } from "@/lib/calcul";
+import { isLive, minute } from "@/lib/live";
 import { itemResult } from "@/lib/result";
 
 const chance = (d: Pick[]) => (d.reduce((s, x) => s * (x.probability / 100), 1) * 100).toFixed(1);
@@ -31,7 +32,11 @@ export default function Tickets() {
       .order("created_at", { ascending: false }).limit(30);
     setTickets(r.data ?? []);
   }
-  useEffect(() => { setDraft(readDraft()); load(); }, []);
+  useEffect(() => {
+    setDraft(readDraft()); load();
+    const timer = setInterval(() => document.visibilityState === "visible" && load(), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   async function generate(n: number) {
     setMsg("Se generează...");
@@ -101,7 +106,9 @@ export default function Tickets() {
           </div>
           {t.ticket_items.map((i: any) => (
             <div className="row" key={i.id}>
-              <span className="teams">{i.fixtures.home_name} – {i.fixtures.away_name}<br /><small>{label(i.pick)}</small></span>
+              <span className="teams">{i.fixtures.home_name} – {i.fixtures.away_name}<br /><small>{label(i.pick)}</small>
+                {isLive(i.fixtures) && <><br /><b style={{ color: "#d64545" }}>
+                  {minute(i.fixtures)} · {i.fixtures.live_home}-{i.fixtures.live_away}</b></>}</span>
               <span>{mark(i)}</span>
             </div>
           ))}

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { isLive, minute } from "@/lib/live";
 import { useFav, Logo } from "@/components/fav";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -60,12 +61,14 @@ export default function MatchList({ matches }: { matches: any[] }) {
           {(!closed.includes(id) || q.trim() !== "") && <div className="box">
             {[...list].sort((a, b) => Number(isFav(b)) - Number(isFav(a))).map((m) => (
               <Link key={m.id} href={`/meci/${m.id}`} className="row">
-                <span className="time">{m.home_goals === null ? m.time : "Final"}</span>
+                <span className="time" style={isLive(m) ? { color: "#d64545", fontWeight: 700 } : undefined}>
+                  {isLive(m) ? minute(m) : m.home_goals === null ? m.time : "Final"}</span>
                 <span className="teams">
                   <Logo type="teams" id={m.home_id} />{m.home_name}<br />
                   <Logo type="teams" id={m.away_id} />{m.away_name}
                 </span>
-                <b>{m.home_goals ?? ""}<br />{m.away_goals ?? ""}</b>
+                <b style={isLive(m) ? { color: "#d64545" } : undefined}>
+                  {isLive(m) ? m.live_home : m.home_goals ?? ""}<br />{isLive(m) ? m.live_away : m.away_goals ?? ""}</b>
               </Link>
             ))}
           </div>}

@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { db, history, dayKey, hour } from "@/lib/db";
 import { TeamStar } from "@/components/fav";
 import TeamStats from "@/components/TeamStats";
+import LiveRefresh from "@/components/LiveRefresh";
+import { isLive, minute } from "@/lib/live";
 import AddPick from "@/components/AddPick";
 import { train, predict, totals, LABELS } from "@/lib/calcul";
 
@@ -34,6 +36,10 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       </div>
       <p>{dayKey(m.kickoff).split("-").reverse().join(".")}, {hour(m.kickoff)}
         {m.home_goals !== null && ` · ${m.home_goals}-${m.away_goals}`}</p>
+
+      {isLive(m) && <p style={{ color: "#d64545", fontWeight: 700, fontSize: 22 }}>
+        {minute(m)} · {m.live_home}-{m.live_away}</p>}
+      <LiveRefresh />
 
       <h2>Goluri și rezultat{p?.lowData ? " (puține date, orientativ)" : ""}</h2>
       <div className="box">
