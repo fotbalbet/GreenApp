@@ -1,0 +1,64 @@
+"use client";
+import { useEffect, useState } from "react";
+import { sb } from "@/lib/client";
+
+export type Fav = { teams: number[]; leagues: number[] };
+
+export const Logo = ({ type, id, size = 18 }: { type: "teams" | "leagues"; id: number; size?: number }) => (
+  <img src={`https://media.api-sports.io/football/${type}/${id}.png`} alt="" width={size} height={size}
+    loading="lazy" style={{ objectFit: "contain", verticalAlign: "middle", marginRight: 6 }} />
+);
+
+// o singură listă pentru toate butoanele din pagină
+const EMPTY: Fav = { teams: [], leagues: [] };
+let store: Fav = EMPTY;
+let user: string | null = null;
+let ready: Promise<void> | null = null;
+const listeners = new Set<(f: Fav) => void>();
+const publish = (f: Fav) => {
+  store = f;
+  try { localStorage.setItem("fav", JSON.stringify(f)); } catch {}
+  listeners.forEach((l) => l(f));
+};
+const upload = async () => {
+  if (user) await sb.from("favorites").upsert({ user_id: user, ...store });
+};
+
+async function init() {
+  let local = EMPTY;
+  try { local = { ...EMPTY, ...JSON.parse(localStorage.getItem("fav") || "{}") }; } catch {}
+  publish(local);
+  const { data } = await sb.auth.getSession();
+  user = data.session?.user.id ?? null;
+  if (!user) return;
+  const r = await sb.from("favorites").select("teams, leagues").maybeSingle();
+  if (r.data) publish(r.data);
+  else if (!r.error) await upload(); // prima dată: urcă favoritele de pe dispozitiv
+}
+
+export function useFav() {
+  const [fav, setFav] = useState<Fav>(store);
+  useEffect(() => {
+    listeners.add(setFav);
+    // reîncarcă din cont la prima folosire a unei pagini
+    if (listeners.size === 1) ready = init();
+    else setFav(store);
+    return () => { listeners.delete(setFav); };
+  }, []);
+  const toggle = async (kind: keyof Fav, id: number) => {
+    await ready;
+    const list = store[kind].includes(id) ? store[kind].filter((x) => x !== id) : [...store[kind], id];
+    publish({ ...store, [kind]: list });
+    await upload();
+  };
+  return { fav, toggle };
+}
+
+export function TeamStar({ id, name }: { id: number; name: string }) {
+  const { fav, toggle } = useFav();
+  return (
+    <button onClick={() => toggle("teams", id)}>
+      {fav.teams.includes(id) ? "★" : "☆"} <Logo type="teams" id={id} />{name}
+    </button>
+  );
+}

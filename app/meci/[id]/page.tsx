@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { db, history, dayKey, hour } from "@/lib/db";
+import { TeamStar } from "@/components/fav";
 import AddPick from "@/components/AddPick";
 import { train, predict, totals, LABELS } from "@/lib/calcul";
 
@@ -26,6 +27,10 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   return (
     <>
       <h1>{m.home_name} – {m.away_name}</h1>
+      <div className="days">
+        <TeamStar id={m.home_id} name={m.home_name} />
+        <TeamStar id={m.away_id} name={m.away_name} />
+      </div>
       <p>{dayKey(m.kickoff).split("-").reverse().join(".")}, {hour(m.kickoff)}
         {m.home_goals !== null && ` · ${m.home_goals}-${m.away_goals}`}</p>
 

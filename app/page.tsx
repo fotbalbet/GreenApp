@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MatchList from "@/components/MatchList";
 import { db, dayKey, hour, TZ } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +15,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
     .order("league_id").order("kickoff");
   if (error) return <p>Eroare: {error.message}</p>;
 
-  const groups: Record<string, any[]> = {};
-  for (const m of data.filter((m) => dayKey(m.kickoff) === d))
-    (groups[`${m.leagues.country}: ${m.leagues.name}`] ??= []).push(m);
+  const matches = data.filter((m) => dayKey(m.kickoff) === d)
+    .map((m) => ({ ...m, time: hour(m.kickoff), title: `${m.leagues.country}: ${m.leagues.name}` }));
 
   return (
     <>
@@ -27,21 +27,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           return <Link key={k} href={`/?d=${k}`} className={k === d ? "on" : ""}>{name}</Link>;
         })}
       </div>
-      {Object.keys(groups).length === 0 && <p>Nu sunt meciuri în ziua aleasă. Alege altă zi.</p>}
-      {Object.entries(groups).map(([league, list]) => (
-        <section key={league}>
-          <h2>{league}</h2>
-          <div className="box">
-            {list.map((m) => (
-              <Link key={m.id} href={`/meci/${m.id}`} className="row">
-                <span className="time">{m.home_goals === null ? hour(m.kickoff) : "Final"}</span>
-                <span className="teams">{m.home_name}<br />{m.away_name}</span>
-                <b>{m.home_goals ?? ""}<br />{m.away_goals ?? ""}</b>
-              </Link>
-            ))}
-          </div>
-        </section>
-      ))}
+      <MatchList key={d} matches={matches} />
     </>
   );
 }
