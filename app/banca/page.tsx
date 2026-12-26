@@ -5,7 +5,7 @@ import { sb } from "@/lib/client";
 import { result, profit, itemResult } from "@/lib/result";
 
 const kind = (p: string) => p.startsWith("corners") ? "Cornere" : p.startsWith("cards") ? "Cartonașe"
-  : ["home", "draw", "away"].includes(p) ? "1X2" : "Goluri";
+  : ["home", "draw", "away", "dc1x", "dcx2", "dc12"].includes(p) ? "1X2" : "Goluri";
 const KINDS = ["Goluri", "1X2", "Cornere", "Cartonașe"];
 const num = (s: string) => Number(s.replace(",", "."));
 const lei = (x: number) => x.toFixed(2) + " lei";

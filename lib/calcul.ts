@@ -38,7 +38,8 @@ export function predict(m: ReturnType<typeof train>, home: number, away: number)
   if (!m.games[home] || !m.games[away]) return null;
   const ph = poisson(m.muH * m.att[home] * m.def[away], 12);
   const pa = poisson(m.muA * m.att[away] * m.def[home], 12);
-  const r = { home: 0, draw: 0, away: 0, over15: 0, over25: 0, over35: 0, gg: 0 };
+  const r = { home: 0, draw: 0, away: 0, over15: 0, over25: 0, over35: 0, gg: 0,
+    dc1x: 0, dcx2: 0, dc12: 0, homescores: 0, awayscores: 0 };
   let sum = 0;
   ph.forEach((a, i) => pa.forEach((b, j) => {
     const p = a * b;
@@ -48,6 +49,11 @@ export function predict(m: ReturnType<typeof train>, home: number, away: number)
     if (i + j > 2) r.over25 += p;
     if (i + j > 3) r.over35 += p;
     if (i && j) r.gg += p;
+    if (i >= j) r.dc1x += p;
+    if (i <= j) r.dcx2 += p;
+    if (i !== j) r.dc12 += p;
+    if (i) r.homescores += p;
+    if (j) r.awayscores += p;
   }));
   for (const k of Object.keys(r) as (keyof typeof r)[]) r[k] = pct(r[k] / sum);
   return { ...r, lowData: Math.min(m.games[home], m.games[away]) < 8 };
@@ -56,6 +62,8 @@ export function predict(m: ReturnType<typeof train>, home: number, away: number)
 export const LABELS = {
   home: "1 (gazde)", draw: "X (egal)", away: "2 (oaspeți)", over15: "Peste 1.5 goluri",
   over25: "Peste 2.5 goluri", over35: "Peste 3.5 goluri", gg: "Ambele marchează",
+  dc1x: "Șansă dublă 1X", dcx2: "Șansă dublă X2", dc12: "Șansă dublă 12",
+  homescores: "Gazdele marchează", awayscores: "Oaspeții marchează",
 } as const;
 
 // eticheta unui pronostic; cornerele și cartonașele au forma "corners_8.5"

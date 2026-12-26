@@ -13,6 +13,11 @@ const mark = (i: any) => {
   return r === null ? "⏳" : r ? "✅" : "❌";
 };
 
+async function copy(lines: string[]) {
+  try { await navigator.clipboard.writeText(["Bilet GreenApp", ...lines].join("\n")); alert("Bilet copiat."); }
+  catch { alert("Nu am putut copia."); }
+}
+
 export default function Tickets() {
   const [draft, setDraft] = useState<Pick[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
@@ -93,6 +98,7 @@ export default function Tickets() {
             <button onClick={save}>Salvează biletul</button>
           </div>
         : <Link href="/login"><b>Intră în cont ca să îl salvezi</b></Link>)}
+      {draft.length > 0 && <button onClick={() => copy(draft.map((x) => `${x.name}: ${label(x.pick)}`))}>📋 Copiază biletul</button>}
       <p>{msg}</p>
       <p><Link href="/banca"><b>Banca mea și ROI</b></Link></p>
 
@@ -104,6 +110,8 @@ export default function Tickets() {
             <b>{new Date(t.created_at).toLocaleDateString("ro-RO")}{t.auto ? " · automat" : ""}{t.odds ? ` · cota ${t.odds} · ${t.stake} lei` : ""}</b>
             <button onClick={async () => { await sb.from("tickets").delete().eq("id", t.id); load(); }}>Șterge</button>
           </div>
+          <div className="row"><button onClick={() => copy(t.ticket_items.map((i: any) =>
+            `${i.fixtures.home_name} – ${i.fixtures.away_name}: ${label(i.pick)}`))}>📋 Copiază biletul</button></div>
           {t.ticket_items.map((i: any) => (
             <div className="row" key={i.id}>
               <span className="teams">

@@ -1,3 +1,4 @@
+import { WIN } from "@/lib/result";
 import { db, history } from "@/lib/db";
 import { train, predict, totals, pickLabel, LABELS } from "@/lib/calcul";
 
@@ -6,12 +7,6 @@ export const maxDuration = 300;
 
 const WEEKS = 8, WEEK = 7 * 864e5;
 type Key = keyof typeof LABELS;
-const WIN: Record<Key, (h: number, a: number) => boolean> = {
-  home: (h, a) => h > a, draw: (h, a) => h === a, away: (h, a) => h < a,
-  over15: (h, a) => h + a > 1, over25: (h, a) => h + a > 2, over35: (h, a) => h + a > 3,
-  gg: (h, a) => h > 0 && a > 0,
-};
-
 export default async function Accuracy() {
   const { data: leagues } = await db().from("leagues").select("id");
   const rows: { k: Key; p: number; ok: boolean }[] = [];

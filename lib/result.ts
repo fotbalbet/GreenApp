@@ -1,7 +1,9 @@
-const WIN: Record<string, (h: number, a: number) => boolean> = {
+export const WIN: Record<string, (h: number, a: number) => boolean> = {
   home: (h, a) => h > a, draw: (h, a) => h === a, away: (h, a) => h < a,
   over15: (h, a) => h + a > 1, over25: (h, a) => h + a > 2, over35: (h, a) => h + a > 3,
   gg: (h, a) => h > 0 && a > 0,
+  dc1x: (h, a) => h >= a, dcx2: (h, a) => h <= a, dc12: (h, a) => h !== a,
+  homescores: (h) => h > 0, awayscores: (_, a) => a > 0,
 };
 
 // true = ieșit, false = pierdut, null = încă nu știm

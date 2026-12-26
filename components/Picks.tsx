@@ -20,10 +20,11 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
   const [f, setF] = useState({ fixture: "", pick: "", odds: "", note: "", main: false });
   const [bank, setBank] = useState(0);
   const [msg, setMsg] = useState("");
+  const [day, setDay] = useState("");
 
   async function load() {
     const r = await sb.from("admin_picks").select("*, fixtures(*, leagues(name, country))")
-      .eq("section", section).gt("created_at", new Date(Date.now() - (live ? 1 : 3) * 864e5).toISOString())
+      .eq("section", section).gt("created_at", new Date(Date.now() - (live ? 1 : 30) * 864e5).toISOString())
       .order("created_at", { ascending: false });
     if (r.error) setMsg(r.error.message); else setRows(r.data);
   }
@@ -85,6 +86,18 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
     );
   };
 
+  const dayOf = (x: any) => new Date(x.created_at).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" });
+  const days = [...new Set(rows.map(dayOf))];
+  const current = day || days[0];
+  const shown = live ? rows : rows.filter((x) => dayOf(x) === current);
+  const outcome = (x: any) => {
+    if (x.result) return x.result;
+    const r = itemResult({ pick: x.pick, fixtures: x.fixtures });
+    return r === null ? "open" : r ? "won" : "lost";
+  };
+  const count = (r: string) => shown.filter((x) => outcome(x) === r).length;
+  const won = count("won"), lost = count("lost");
+
   const group = (title: string, list: any[], pct: number) => list.length > 0 && (
     <>
       <h2>{title} · {pct}% din bancă{bank > 0 ? ` = ${(bank * pct / 100).toFixed(2)} lei` : ""}
@@ -99,8 +112,17 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
       {live ? <p><small>Cotele live se schimbă repede. Datele pot întârzia 1–2 minute.</small></p>
         : <p>Fă cota 2+ cu <b>2%</b> din bancă, iar restul cu <b>1%</b>.</p>}
       {live ? rows.map(card) : <>
-        {group("Biletul cota 2+", rows.filter((x) => x.main), 2)}
-        {group("Restul meciurilor", rows.filter((x) => !x.main), 1)}
+        {days.length > 0 && <select value={current} onChange={(e) => setDay(e.target.value)}>
+          {days.map((d) => <option key={d}>{d}</option>)}
+        </select>}
+        {shown.length > 0 && <div className="box">
+          <div className="row"><span>✅ Corecte</span><b>{won}</b></div>
+          <div className="row"><span>❌ Greșite</span><b>{lost}</b></div>
+          <div className="row"><span>⏳ În așteptare</span><b>{count("open")}</b></div>
+          <div className="row"><span>Rată de reușită</span><b>{won + lost ? Math.round(won / (won + lost) * 100) + "%" : "–"}</b></div>
+        </div>}
+        {group("Biletul cota 2+", shown.filter((x) => x.main), 2)}
+        {group("Restul meciurilor", shown.filter((x) => !x.main), 1)}
       </>}
       {!rows.length && <p>Nimic postat momentan.</p>}
 

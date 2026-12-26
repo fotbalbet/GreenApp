@@ -22,17 +22,25 @@ export default function MatchList({ matches }: { matches: any[] }) {
     try { localStorage.setItem("closed", JSON.stringify(next)); } catch {}
   };
 
+  const [market, setMarket] = useState("best");
+  const [min, setMin] = useState(0);
+  const [byPct, setByPct] = useState(false);
+  const value = (m: any): number => !m.pred ? 0 : market === "best"
+    ? Math.max(m.pred.home, m.pred.away, m.pred.over25, m.pred.gg) : m.pred[market] ?? 0;
+
   const isFav = (m: any) =>
     fav.leagues.includes(m.league_id) || fav.teams.includes(m.home_id) || fav.teams.includes(m.away_id);
   const names = new Map<number, string>(matches.map((m) => [m.league_id, m.title]));
   const shown = matches.filter((m) =>
-    (!league || m.league_id === league) && (!onlyFav || isFav(m)) &&
+    (!league || m.league_id === league) && (!min || value(m) >= min) && (!onlyFav || isFav(m)) &&
     plain(`${m.home_name} ${m.away_name}`).includes(plain(q.trim())));
 
   const groups = new Map<number, any[]>();
   for (const m of shown) groups.set(m.league_id, [...(groups.get(m.league_id) ?? []), m]);
   // favoritele primele
-  const sorted = [...groups].sort((a, b) => Number(b[1].some(isFav)) - Number(a[1].some(isFav)));
+  const top = (l: any[]) => Math.max(...l.map(value));
+  const sorted = [...groups].sort((a, b) => byPct ? top(b[1]) - top(a[1])
+    : Number(b[1].some(isFav)) - Number(a[1].some(isFav)));
 
   return (
     <>
@@ -43,6 +51,16 @@ export default function MatchList({ matches }: { matches: any[] }) {
           <option value={0}>Toate ligile</option>
           {[...names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
+        <select value={market} onChange={(e) => setMarket(e.target.value)}
+          style={{ font: "inherit", fontSize: 16, padding: 10, borderRadius: 8 }}>
+          {[["best", "Cel mai mare procent"], ["home", "1"], ["away", "2"], ["dc1x", "1X"], ["dcx2", "X2"],
+            ["over15", "Peste 1.5"], ["over25", "Peste 2.5"], ["gg", "GG"], ["homescores", "Gazdele marchează"],
+            ["awayscores", "Oaspeții marchează"]].map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+        </select>
+        <label>Probabilitate minimă: <b>{min}%</b>
+          <input type="range" min={0} max={90} step={5} value={min} style={{ width: "100%" }}
+            onChange={(e) => setMin(Number(e.target.value))} /></label>
+        <button onClick={() => setByPct(!byPct)}>{byPct ? "Ordonat după procent" : "Ordonează după procent"}</button>
         <button onClick={() => setOnlyFav(!onlyFav)}>{onlyFav ? "★ Doar favorite" : "☆ Arată doar favorite"}</button>
       </div>
       {!shown.length && <p>Niciun meci pentru filtrele alese.</p>}
@@ -59,13 +77,18 @@ export default function MatchList({ matches }: { matches: any[] }) {
               style={{ padding: "2px 12px" }}>{closed.includes(id) && !q.trim() ? "▸" : "▾"}</button>
           </h2>
           {(!closed.includes(id) || q.trim() !== "") && <div className="box">
-            {[...list].sort((a, b) => Number(isFav(b)) - Number(isFav(a))).map((m) => (
+            {[...list].sort((a, b) => byPct ? value(b) - value(a) : Number(isFav(b)) - Number(isFav(a))).map((m) => (
               <Link key={m.id} href={`/meci/${m.id}`} className="row">
                 <span className="time" style={isLive(m) ? { color: "#d64545", fontWeight: 700 } : undefined}>
                   {isLive(m) ? minute(m) : m.home_goals === null ? m.time : "Final"}</span>
                 <span className="teams">
                   <Logo type="teams" id={m.home_id} />{m.home_name}<br />
                   <Logo type="teams" id={m.away_id} />{m.away_name}
+                  {m.home_goals === null && m.pred && <small style={{ display: "block", color: "var(--mut)" }}>
+                    1: {Math.round(m.pred.home)}% · X: {Math.round(m.pred.draw)}% · 2: {Math.round(m.pred.away)}%
+                    · +2.5: {Math.round(m.pred.over25)}% · GG: {Math.round(m.pred.gg)}%<br />
+                    Marchează: {Math.round(m.pred.homescores)}% / {Math.round(m.pred.awayscores)}%
+                    {m.pred.lowData ? " · puține date" : ""}</small>}
                 </span>
                 <b style={isLive(m) ? { color: "#d64545" } : undefined}>
                   {isLive(m) ? m.live_home : m.home_goals ?? ""}<br />{isLive(m) ? m.live_away : m.away_goals ?? ""}</b>
