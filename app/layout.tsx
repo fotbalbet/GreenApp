@@ -23,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Link href="/">Meciuri</Link>
           <Link href="/top">Top 15</Link>
           <Link href="/bilete">Bilete</Link>
+          <Link href="/bankroll">Miză</Link>
           <Link href="/chat">Chat</Link>
         </nav>
       </body>
