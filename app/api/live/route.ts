@@ -1,6 +1,8 @@
 import { admin } from "@/lib/server";
 import { api, LEAGUES } from "@/lib/api-football";
 import { LIVE } from "@/lib/live";
+import { announcePicks, sendEvents } from "@/lib/announce";
+import { matchEvents, DONE, type Snap } from "@/lib/events";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -11,12 +13,37 @@ export async function GET(req: Request) {
     return Response.json({ error: "Acces interzis" }, { status: 401 });
   const db = admin();
   const now = Date.now();
-  // meciuri care ar putea fi în desfășurare
-  const { data, error } = await db.from("fixtures").select("id")
+  try { await announcePicks(); } catch (e) { console.error("notificări pronosticuri", e); }
+
+  const recent = await db.from("fixtures")
+    .select("id, status, kickoff, home_id, away_id, home_name, away_name, home_goals, away_goals, live_home, live_away, push_state")
     .gt("kickoff", new Date(now - 4 * 36e5).toISOString())
-    .lte("kickoff", new Date(now).toISOString())
-    .in("status", ["NS", ...LIVE]);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+    .lte("kickoff", new Date(now).toISOString()).limit(1000);
+  if (recent.error) return Response.json({ error: recent.error.message }, { status: 500 });
+  const rows = new Map<number, any>(recent.data.map((m) => [m.id, m]));
+
+  // notificări: ce s-a schimbat față de ultima verificare
+  async function notify(list: [number, Snap][]) {
+    const out: Parameters<typeof sendEvents>[0] = [];
+    for (const [id, snap] of list) {
+      const m = rows.get(id);
+      if (!m) continue;
+      const r = matchEvents(m.push_state, snap, (now - Date.parse(m.kickoff)) / 6e4, m.home_name, m.away_name);
+      if (!r.changed) continue;
+      const saved = await db.from("fixtures").update({ push_state: r.state }).eq("id", id);
+      if (saved.error) continue; // mai bine fără notificare decât repetată în fiecare minut
+      m.push_state = r.state;
+      out.push(...r.events.map((e) => ({ m, ...e })));
+    }
+    try { await sendEvents(out); } catch (e) { console.error("notificări meci", e); }
+  }
+  // meciuri încheiate de celelalte sincronizări
+  await notify(recent.data.filter((m) => DONE.includes(m.status)).map((m) => [m.id, { status: m.status, elapsed: null,
+    h: m.status === "FT" ? m.home_goals : m.live_home ?? m.home_goals,
+    a: m.status === "FT" ? m.away_goals : m.live_away ?? m.away_goals }]));
+
+  // meciuri care ar putea fi în desfășurare
+  const data = recent.data.filter((m) => ["NS", ...LIVE].includes(m.status));
   if (!data.length) return Response.json({ live: 0 });
 
   const live = (await api("/fixtures?live=all")).filter((f) => LEAGUES.includes(f.league.id));
@@ -26,6 +53,9 @@ export async function GET(req: Request) {
       live_home: f.goals.home, live_away: f.goals.away,
       home_ht: f.score.halftime.home, away_ht: f.score.halftime.away,
     }).eq("id", f.fixture.id);
+
+  await notify(live.map((f) => [f.fixture.id, { status: f.fixture.status.short, elapsed: f.fixture.status.elapsed,
+    h: f.goals.home, a: f.goals.away }]));
 
   // statistici live doar pentru meciurile postate în secțiunea Live
   const posted = await db.from("admin_picks").select("fixture_id").eq("section", "live")
@@ -63,10 +93,11 @@ export async function GET(req: Request) {
       const status = f.fixture.status.short;
       if (status === "NS" || LIVE.includes(status)) continue;
       await db.from("fixtures").update({
-        status, elapsed: null,
+        status, elapsed: null, live_home: f.goals.home, live_away: f.goals.away,
         home_goals: f.score.fulltime.home, away_goals: f.score.fulltime.away,
         home_ht: f.score.halftime.home, away_ht: f.score.halftime.away,
       }).eq("id", f.fixture.id);
+      await notify([[f.fixture.id, { status, elapsed: null, h: f.goals.home, a: f.goals.away }]]);
     }
   }
   return Response.json({ live: live.length, checked: gone.length });

@@ -1,4 +1,4 @@
-import { admin, push } from "@/lib/server";
+import { admin, push, wants } from "@/lib/server";
 import { api, stat } from "@/lib/api-football";
 import { result } from "@/lib/result";
 
@@ -16,18 +16,7 @@ export async function GET(req: Request) {
   const items = data.flatMap((t) => t.ticket_items.map((i: any) => ({ ...i, user: t.user_id })));
   const now = Date.now();
 
-  // 1. început de meci (o singură notificare pe utilizator și meci)
-  const starting = items.filter((i) => {
-    const age = now - Date.parse(i.fixtures.kickoff);
-    return !i.notified_start && age >= 0 && age < 20 * 6e4;
-  });
-  const unique = new Map(starting.map((i) => [i.user + i.fixture_id, i]));
-  for (const i of unique.values())
-    await push(i.user, "Începe meciul", `${i.fixtures.home_name} – ${i.fixtures.away_name}`, "/bilete");
-  if (starting.length)
-    await db.from("ticket_items").update({ notified_start: true }).in("id", starting.map((i) => i.id));
-
-  // 2. rezultate proaspete doar pentru meciurile de pe bilete
+  // 1. rezultate proaspete doar pentru meciurile de pe bilete
   const due = [...new Set(items.filter((i) => {
     const f = i.fixtures, age = now - Date.parse(f.kickoff);
     const missing = f.home_goals === null || (i.pick.includes("_") && f.home_corners === null);
@@ -56,13 +45,14 @@ export async function GET(req: Request) {
     }
   }
 
-  // 3. bilet ieșit sau picat
+  // 2. bilet ieșit sau picat
+  const ok = await wants("tickets");
   let done = 0;
   for (const t of data) {
     t.ticket_items = items.filter((i) => i.ticket_id === t.id);
     const r = result(t);
     if (r === "open") continue;
-    if (!t.manual_result)
+    if (!t.manual_result && ok(t.user_id))
       await push(t.user_id, r === "won" ? "✅ Bilet câștigător" : r === "void" ? "Bilet anulat" : "❌ Bilet pierdut",
         `${t.ticket_items.length} meciuri${t.odds ? `, cota ${t.odds}` : ""}`, "/bilete");
     await db.from("tickets").update({ notified_result: true,
@@ -70,5 +60,5 @@ export async function GET(req: Request) {
       ...(r === "void" ? { manual_result: "void" } : {}) }).eq("id", t.id);
     done++;
   }
-  return Response.json({ started: unique.size, checked: due.length, tickets: done });
+  return Response.json({ checked: due.length, tickets: done });
 }

@@ -1,4 +1,4 @@
-import { admin, push } from "@/lib/server";
+import { admin, push, wants } from "@/lib/server";
 import { dayKey } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,9 @@ export async function GET(req: Request) {
 
   const subs = await db.from("push_subscriptions").select("user_id");
   const favs = await db.from("favorites").select("user_id, teams");
+  const ok = await wants("daily");
   for (const user of new Set((subs.data ?? []).map((s) => s.user_id))) {
+    if (!ok(user)) continue;
     const teams: number[] = favs.data?.find((f) => f.user_id === user)?.teams ?? [];
     const mine = today.filter((m) => teams.includes(m.home_id) || teams.includes(m.away_id));
     await push(user, "GreenApp: azi", mine.length

@@ -4,6 +4,7 @@ import { TeamStar } from "@/components/fav";
 import TeamStats from "@/components/TeamStats";
 import LiveRefresh from "@/components/LiveRefresh";
 import { isLive, minute } from "@/lib/live";
+import Standings from "@/components/Standings";
 import MatchExtra from "@/components/MatchExtra";
 import BestPick from "@/components/BestPick";
 import AddPick from "@/components/AddPick";
@@ -52,6 +53,8 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       {isLive(m) && <p style={{ color: "#d64545", fontWeight: 700, fontSize: 22 }}>
         {minute(m)} · {m.live_home}-{m.live_away}</p>}
       <LiveRefresh />
+
+      <Standings m={m} />
 
       {best && <BestPick m={m} past={past} pick={best.pick} p={best.p} />}
 
