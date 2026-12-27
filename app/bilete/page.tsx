@@ -5,7 +5,7 @@ import { sb } from "@/lib/client";
 import { Pick, readDraft, saveDraft } from "@/components/AddPick";
 import { pickLabel as label } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
-import { itemResult } from "@/lib/result";
+import { itemResult, result } from "@/lib/result";
 
 const chance = (d: Pick[]) => (d.reduce((s, x) => s * (x.probability / 100), 1) * 100).toFixed(1);
 const mark = (i: any) => {
@@ -24,6 +24,8 @@ export default function Tickets() {
   const [logged, setLogged] = useState(false);
   const [auto, setAuto] = useState(false);
   const [msg, setMsg] = useState("");
+  const [tab, setTab] = useState("open");
+  const [date, setDate] = useState("");
   const [odds, setOdds] = useState("");
   const [stake, setStake] = useState("");
 
@@ -34,7 +36,7 @@ export default function Tickets() {
     setLogged(!!data.session);
     if (!data.session) return;
     const r = await sb.from("tickets").select("*, ticket_items(*, fixtures(*, leagues(name, country)))")
-      .order("created_at", { ascending: false }).limit(30);
+      .order("created_at", { ascending: false }).limit(500);
     setTickets(r.data ?? []);
   }
   useEffect(() => {
@@ -73,6 +75,11 @@ export default function Tickets() {
     set([]); setOdds(""); setStake(""); setMsg("Bilet salvat."); load();
   }
 
+  const dayOf = (t: any) => new Date(t.created_at).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" });
+  const inTab = tickets.filter((t) => result(t) === tab);
+  const dates = [...new Set(inTab.map(dayOf))];
+  const shown = tab === "open" || !date ? inTab : inTab.filter((t) => dayOf(t) === date);
+
   return (
     <>
       <h2>Generează automat</h2>
@@ -104,7 +111,23 @@ export default function Tickets() {
 
       <h2>Biletele mele {logged && <Link href="/login">(cont)</Link>}</h2>
       {!logged && <p><Link href="/login">Intră în cont</Link> ca să vezi biletele salvate.</p>}
-      {tickets.map((t) => (
+      {logged && <>
+        <div className="days">
+          {[["open", "În curs"], ["won", "Câștigate"], ["lost", "Pierdute"], ["void", "Anulate"]].map(([k, n]) => (
+            <button key={k} onClick={() => { setTab(k); setDate(""); }}
+              style={tab === k ? { background: "var(--top)", color: "#fff" } : undefined}>
+              {n} ({tickets.filter((t) => result(t) === k).length})</button>
+          ))}
+        </div>
+        {tab !== "open" && dates.length > 0 && <div className="form" style={{ margin: "8px 0" }}>
+          <select value={date} onChange={(e) => setDate(e.target.value)} style={{ font: "inherit", padding: 10, borderRadius: 8 }}>
+            <option value="">Toate datele</option>
+            {dates.map((d) => <option key={d}>{d}</option>)}
+          </select>
+        </div>}
+        {!shown.length && <p>Niciun bilet aici.</p>}
+      </>}
+      {shown.map((t) => (
         <div className="box" key={t.id} style={{ marginBottom: 10 }}>
           <div className="row">
             <b>{new Date(t.created_at).toLocaleDateString("ro-RO")}{t.auto ? " · automat" : ""}{t.odds ? ` · cota ${t.odds} · ${t.stake} lei` : ""}</b>

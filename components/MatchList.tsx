@@ -86,8 +86,6 @@ export default function MatchList({ matches }: { matches: any[] }) {
                   <Logo type="teams" id={m.away_id} />{m.away_name}
                   {m.home_goals === null && m.pred && <small style={{ display: "block", color: "var(--mut)" }}>
                     1: {Math.round(m.pred.home)}% · X: {Math.round(m.pred.draw)}% · 2: {Math.round(m.pred.away)}%
-                    · +2.5: {Math.round(m.pred.over25)}% · GG: {Math.round(m.pred.gg)}%<br />
-                    Marchează: {Math.round(m.pred.homescores)}% / {Math.round(m.pred.awayscores)}%
                     {m.pred.lowData ? " · puține date" : ""}</small>}
                 </span>
                 <b style={isLive(m) ? { color: "#d64545" } : undefined}>
