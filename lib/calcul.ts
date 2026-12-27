@@ -77,9 +77,9 @@ export const LABELS = {
 // eticheta unui pronostic; cornerele și cartonașele au forma "corners_8.5"
 export function pickLabel(k: string): string {
   const [kind, line] = k.split("_");
-  if (!line) return LABELS[k as keyof typeof LABELS];
+  if (!line) return LABELS[k as keyof typeof LABELS] ?? k;
   const what: Record<string, string> = {
-    corners: "cornere", cards: "cartonașe", hcards: "cartonașe gazde", acards: "cartonașe oaspeți" };
+    goals: "goluri", ht: "goluri în prima repriză", corners: "cornere", cards: "cartonașe", hcards: "cartonașe gazde", acards: "cartonașe oaspeți" };
   return `Peste ${line} ${what[kind]}`;
 }
 
@@ -111,3 +111,11 @@ export function totals(list: any[], home: number, away: number, kind: "corners" 
   const p = poisson(l, Math.ceil(Math.max(...lines)));
   return lines.map((line) => ({ line, p: pct(1 - p.slice(0, Math.floor(line) + 1).reduce((s, x) => s + x, 0)) }));
 }
+
+// pronosticurile care se pot alege din listă (rezultatul vine automat)
+const lines = (k: string, list: number[]) => list.map((l) => `${k}_${l}`);
+export const CODES: string[] = [
+  ...lines("ht", [0.5, 1.5]), ...lines("goals", [0.5, 1.5, 2.5, 3.5, 4.5]), ...Object.keys(LABELS),
+  ...lines("corners", [7.5, 8.5, 9.5, 10.5, 11.5, 12.5]), ...lines("cards", [2.5, 3.5, 4.5, 5.5, 6.5]),
+  "hcards_1.5", "acards_1.5",
+];

@@ -4,10 +4,9 @@ import Link from "next/link";
 import LiveOdds from "@/components/LiveOdds";
 import { sb } from "@/lib/client";
 import { itemResult } from "@/lib/result";
-import { pickLabel, LABELS } from "@/lib/calcul";
+import { pickLabel, CODES } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
 
-const CODES = [...Object.keys(LABELS), "corners_7.5", "corners_8.5", "corners_9.5", "corners_10.5", "cards_3.5", "cards_4.5", "cards_5.5", "hcards_1.5", "acards_1.5"];
 const when = (d: string) => new Date(d).toLocaleString("ro-RO",
   { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -60,15 +59,17 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
 
   const card = (x: any) => {
     const m = x.fixtures;
-    const r = x.result ?? (live ? null : itemResult({ pick: x.pick, fixtures: m }) === null ? null
-      : itemResult({ pick: x.pick, fixtures: m }) ? "won" : "lost");
+    const coded = CODES.includes(x.pick);
+    const auto = coded ? itemResult({ pick: x.pick, fixtures: m }) : null;
+    // la pronosticurile din listă rezultatul vine din scor; manual se poate doar anula
+    const r = x.result === "void" ? "void" : coded ? (auto === null ? "open" : auto ? "won" : "lost") : x.result;
     return (
       <div className="box" key={x.id} style={{ marginBottom: 8 }}>
         <div className="row">
           <span className="teams">
             <small>{m.leagues?.country}: {m.leagues?.name} · {when(m.kickoff)}</small><br />
             <Link href={`/meci/${m.id}`}>{m.home_name} – {m.away_name}</Link><br />
-            <b>{live ? x.pick : pickLabel(x.pick)}{x.odds ? ` @ ${x.odds}` : ""}</b>
+            <b>{pickLabel(x.pick)}{x.odds ? ` @ ${x.odds}` : ""}</b>
             {x.note && <><br /><small>{x.note}</small></>}
             {isLive(m) && <><br /><b style={{ color: "#d64545" }}>{minute(m)} · {m.live_home}-{m.live_away}</b></>}
             {live && isLive(m) && m.live_stats && Object.entries(m.live_stats).map(([k, v]: any) =>
@@ -80,8 +81,8 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
         {admin && <div className="row">
           <select value={x.result ?? ""} onChange={(e) =>
             run(sb.from("admin_picks").update({ result: e.target.value || null }).eq("id", x.id))}>
-            <option value="">{live ? "În așteptare" : "Automat"}</option>
-            <option value="won">Câștigat</option><option value="lost">Pierdut</option><option value="void">Anulat</option>
+            <option value="">{coded ? "Automat" : "În așteptare"}</option>
+            {!coded && <><option value="won">Câștigat</option><option value="lost">Pierdut</option></>}<option value="void">Anulat</option>
           </select>
           <button onClick={() => confirm("Ștergi?") && run(sb.from("admin_picks").delete().eq("id", x.id))}>Șterge</button>
         </div>}
@@ -152,12 +153,10 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
           {!Object.keys(view.live_stats).length && <small style={{ display: "block" }}>API-ul nu are statistici pentru acest meci momentan.</small>}
           <LiveOdds m={view} />
         </div>}
-        {live ? <input placeholder="Pronostic (ex: peste 0.5 goluri repriza 2)" value={f.pick}
-            onChange={(e) => setF({ ...f, pick: e.target.value })} />
-          : <select value={f.pick} onChange={(e) => setF({ ...f, pick: e.target.value })}>
-              <option value="">Alege pronosticul</option>
-              {CODES.map((c) => <option key={c} value={c}>{pickLabel(c)}</option>)}
-            </select>}
+        <select value={f.pick} onChange={(e) => setF({ ...f, pick: e.target.value })}>
+          <option value="">Alege pronosticul</option>
+          {CODES.map((c) => <option key={c} value={c}>{pickLabel(c)}</option>)}
+        </select>
         <input inputMode="decimal" placeholder="Cota (opțional)" value={f.odds} onChange={(e) => setF({ ...f, odds: e.target.value })} />
         <input placeholder="Observație (opțional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
         {!live && <label><input type="checkbox" checked={f.main} onChange={(e) => setF({ ...f, main: e.target.checked })} /> Pe biletul cota 2+</label>}

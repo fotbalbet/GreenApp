@@ -24,16 +24,21 @@ export async function GET(req: Request) {
     await db.from("fixtures").update({
       status: f.fixture.status.short, elapsed: f.fixture.status.elapsed,
       live_home: f.goals.home, live_away: f.goals.away,
+      home_ht: f.score.halftime.home, away_ht: f.score.halftime.away,
     }).eq("id", f.fixture.id);
 
   // statistici live doar pentru meciurile postate în secțiunea Live
   const posted = await db.from("admin_picks").select("fixture_id").eq("section", "live")
     .in("fixture_id", live.map((f) => f.fixture.id));
-  for (const id of new Set((posted.data ?? []).map((p) => p.fixture_id))) {
-    const res = await api(`/fixtures/statistics?fixture=${id}`);
-    const match = live.find((f) => f.fixture.id === id);
-    const home = res.find((t) => t.team.id === match.teams.home.id);
-    const away = res.find((t) => t.team.id !== match.teams.home.id);
+  const ids = [...new Set((posted.data ?? []).map((p) => p.fixture_id))];
+  // o singură cerere aduce statisticile pentru până la 20 de meciuri
+  const detailed: any[] = [];
+  for (let n = 0; n < ids.length; n += 20)
+    detailed.push(...await api(`/fixtures?ids=${ids.slice(n, n + 20).join("-")}`));
+  for (const match of detailed) {
+    const id = match.fixture.id;
+    const home = match.statistics?.find((t: any) => t.team.id === match.teams.home.id);
+    const away = match.statistics?.find((t: any) => t.team.id === match.teams.away.id);
     if (!home || !away) continue;
     // valorile pot veni ca număr, "55%" sau "1.23"; null = API-ul nu le oferă
     const val = (t: any, type: string) => {
@@ -60,6 +65,7 @@ export async function GET(req: Request) {
       await db.from("fixtures").update({
         status, elapsed: null,
         home_goals: f.score.fulltime.home, away_goals: f.score.fulltime.away,
+        home_ht: f.score.halftime.home, away_ht: f.score.halftime.away,
       }).eq("id", f.fixture.id);
     }
   }

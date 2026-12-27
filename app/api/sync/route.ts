@@ -40,6 +40,7 @@ export async function GET(req: Request) {
               away_id: f.teams.away.id, away_name: f.teams.away.name,
               // scorul după 90 de minute
               home_goals: f.score.fulltime.home, away_goals: f.score.fulltime.away,
+            home_ht: f.score.halftime.home, away_ht: f.score.halftime.away,
               updated_at: new Date().toISOString(),
             }));
             if (rows.length) check(await db.from("fixtures").upsert(rows));

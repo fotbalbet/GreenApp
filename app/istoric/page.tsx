@@ -1,6 +1,6 @@
 import { admin } from "@/lib/server";
 import { itemResult } from "@/lib/result";
-import { pickLabel } from "@/lib/calcul";
+import { pickLabel, CODES } from "@/lib/calcul";
 import { dayKey } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +10,9 @@ export default async function History() {
     .order("created_at", { ascending: false }).limit(1000);
   if (error) return <p>Eroare: {error.message}</p>;
   const rows = data.map((x) => {
-    const auto = x.section === "macheta" ? itemResult({ pick: x.pick, fixtures: x.fixtures }) : null;
-    return { ...x, r: x.result ?? (auto === null ? "open" : auto ? "won" : "lost") };
+    const coded = CODES.includes(x.pick);
+    const auto = coded ? itemResult({ pick: x.pick, fixtures: x.fixtures }) : null;
+    return { ...x, r: x.result === "void" ? "void" : coded ? (auto === null ? "open" : auto ? "won" : "lost") : x.result ?? "open" };
   });
 
   return (
@@ -37,7 +38,7 @@ export default async function History() {
                 <div className="row" key={x.id}>
                   <span className="teams"><small>{dayKey(x.fixtures.kickoff).split("-").reverse().join(".")}</small><br />
                     {x.fixtures.home_name} – {x.fixtures.away_name}<br />
-                    <small>{s === "live" ? x.pick : pickLabel(x.pick)}{x.odds ? ` @ ${x.odds}` : ""}</small></span>
+                    <small>{pickLabel(x.pick)}{x.odds ? ` @ ${x.odds}` : ""}</small></span>
                   <span>{x.r === "won" ? "✅" : "❌"}</span>
                 </div>
               ))}
