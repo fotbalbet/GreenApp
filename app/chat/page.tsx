@@ -48,6 +48,7 @@ export default function Chat() {
   const input = useRef<HTMLTextAreaElement>(null);
   const atEnd = useRef(true);
   const lastId = useRef(0);
+  const lastTop = useRef(0);
 
   const toEnd = () => { if (box.current) box.current.scrollTop = box.current.scrollHeight; atEnd.current = true; setBelow(false); };
 
@@ -66,13 +67,23 @@ export default function Chat() {
     document.addEventListener("visibilitychange", back);
     // înălțimea rămasă când se deschide tastatura (iPhone)
     const vv = window.visualViewport, root = document.documentElement;
-    const fit = () => { root.style.setProperty("--vvh", `${vv!.height}px`); window.scrollTo(0, 0); if (atEnd.current) toEnd(); };
+    let full = 0, width = 0;
+    const fit = () => {
+      if (vv!.width !== width) { width = vv!.width; full = 0; } // ecran rotit
+      full = Math.max(full, vv!.height);
+      // cu tastatura deschisă meniul de jos dispare, iar bara de scris stă lipită de tastatură
+      root.classList.toggle("typing", full - vv!.height > 120);
+      root.style.setProperty("--vvh", `${vv!.height}px`);
+      window.scrollTo(0, 0);
+      if (atEnd.current) toEnd();
+    };
     if (vv) { fit(); vv.addEventListener("resize", fit); }
     return () => {
       sb.removeChannel(channel);
       document.removeEventListener("visibilitychange", back);
       vv?.removeEventListener("resize", fit);
       root.style.removeProperty("--vvh");
+      root.classList.remove("typing");
     };
   }, []);
 
@@ -91,7 +102,8 @@ export default function Chat() {
     if (atEnd.current || (fresh && last.user_id === uid)) toEnd();
     else if (fresh && !first) setBelow(true);
   }, [list]);
-  useLayoutEffect(() => { if (atEnd.current) toEnd(); }, [panel, photo, nick]);
+  // orice schimbă înălțimea (cont încărcat, emoji, poză) ține chatul la ultimul mesaj
+  useLayoutEffect(() => { if (atEnd.current) toEnd(); });
   useLayoutEffect(() => {
     const t = input.current;
     if (t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, 120) + "px"; }
@@ -148,7 +160,10 @@ export default function Chat() {
     <div className="chat">
       <div className="msgs" ref={box} onClick={() => menu && setMenu(0)} onScroll={(e) => {
         const b = e.currentTarget;
-        atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80;
+        // doar o derulare în sus te scoate de la capăt, nu și o poză care tocmai s-a încărcat
+        if (b.scrollHeight - b.scrollTop - b.clientHeight < 80) atEnd.current = true;
+        else if (b.scrollTop < lastTop.current) atEnd.current = false;
+        lastTop.current = b.scrollTop;
         if (atEnd.current && below) setBelow(false);
       }}>
         {!list && <p className="empty">Se încarcă...</p>}
