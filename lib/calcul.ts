@@ -36,8 +36,9 @@ export function train(matches: any[], asOf = Date.now()) {
 
 export function predict(m: ReturnType<typeof train>, home: number, away: number) {
   if (!m.games[home] || !m.games[away]) return null;
-  const ph = poisson(m.muH * m.att[home] * m.def[away], 12);
-  const pa = poisson(m.muA * m.att[away] * m.def[home], 12);
+  const lh = m.muH * m.att[home] * m.def[away], la = m.muA * m.att[away] * m.def[home];
+  const ph = poisson(lh, 12);
+  const pa = poisson(la, 12);
   const r = { home: 0, draw: 0, away: 0, over15: 0, over25: 0, over35: 0, gg: 0,
     dc1x: 0, dcx2: 0, dc12: 0, homescores: 0, awayscores: 0,
     dc1xo: 0, dcx2o: 0, home2: 0, away2: 0 };
@@ -61,7 +62,7 @@ export function predict(m: ReturnType<typeof train>, home: number, away: number)
     if (j > 1) r.away2 += p;
   }));
   for (const k of Object.keys(r) as (keyof typeof r)[]) r[k] = pct(r[k] / sum);
-  return { ...r, lowData: Math.min(m.games[home], m.games[away]) < 8 };
+  return { ...r, lh, la, lowData: Math.min(m.games[home], m.games[away]) < 8 };
 }
 
 export const LABELS = {

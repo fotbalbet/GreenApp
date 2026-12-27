@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import LiveOdds from "@/components/LiveOdds";
 import { sb } from "@/lib/client";
 import { itemResult } from "@/lib/result";
 import { pickLabel, LABELS } from "@/lib/calcul";
@@ -20,6 +21,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
   const [f, setF] = useState({ fixture: "", pick: "", odds: "", note: "", main: false });
   const [bank, setBank] = useState(0);
   const [msg, setMsg] = useState("");
+  const [view, setView] = useState<any>(null);
   const [day, setDay] = useState("");
 
   async function load() {
@@ -71,6 +73,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
             {isLive(m) && <><br /><b style={{ color: "#d64545" }}>{minute(m)} · {m.live_home}-{m.live_away}</b></>}
             {live && isLive(m) && m.live_stats && Object.entries(m.live_stats).map(([k, v]: any) =>
               <small key={k} style={{ display: "block" }}>{k}: {v[0]} – {v[1]}</small>)}
+            {live && isLive(m) && <LiveOdds m={m} />}
           </span>
           <span>{r === "won" ? "✅" : r === "lost" ? "❌" : r === "void" ? "anulat" : "⏳"}</span>
         </div>
@@ -129,11 +132,26 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
       {admin && <>
         <h2>Adaugă (administrator)</h2>
         <input placeholder="Caută echipa" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={f.fixture} onChange={(e) => setF({ ...f, fixture: e.target.value })}>
+        <select value={f.fixture} onChange={(e) => { setF({ ...f, fixture: e.target.value }); setView(null); }}>
           <option value="">Alege meciul</option>
           {matches.filter((m) => `${m.home_name} ${m.away_name}`.toLowerCase().includes(q.toLowerCase())).slice(0, 100)
             .map((m) => <option key={m.id} value={m.id}>{when(m.kickoff)} {m.home_name} – {m.away_name}</option>)}
         </select>
+        {live && f.fixture && <button onClick={async () => {
+          setMsg("Se încarcă...");
+          const { data } = await sb.auth.getSession();
+          const r = await fetch(`/api/preview?id=${f.fixture}`, {
+            headers: { authorization: `Bearer ${data.session?.access_token}` } });
+          const j = await r.json().catch(() => ({ error: "Eroare" }));
+          setView(r.ok ? j : null); setMsg(r.ok ? "" : j.error);
+        }}>👁 Vezi datele live</button>}
+        {live && view && <div className="box" style={{ padding: 12 }}>
+          <b>{view.live_home === null ? "Meciul nu a început" : `${view.status === "HT" ? "Pauză" : `${view.elapsed ?? ""}'`} · ${view.live_home}-${view.live_away}`}</b>
+          {Object.entries(view.live_stats).map(([k, v]: any) =>
+            <small key={k} style={{ display: "block" }}>{k}: {v[0]} – {v[1]}</small>)}
+          {!Object.keys(view.live_stats).length && <small style={{ display: "block" }}>API-ul nu are statistici pentru acest meci momentan.</small>}
+          <LiveOdds m={view} />
+        </div>}
         {live ? <input placeholder="Pronostic (ex: peste 0.5 goluri repriza 2)" value={f.pick}
             onChange={(e) => setF({ ...f, pick: e.target.value })} />
           : <select value={f.pick} onChange={(e) => setF({ ...f, pick: e.target.value })}>
