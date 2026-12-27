@@ -3,6 +3,11 @@ const PATHS = {
   send: "M4 12 20 4l-5 16-3.500-6.500L4 12ZM11.500 13.500 20 4",
   photo: "M4 7h3l1.500-2h7L17 7h3v12H4V7ZM12 16a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7Z",
   smile: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.500 14.500c1.800 2.300 5.200 2.300 7 0M9 9.500v.01M15 9.500v.01",
+  ball: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 8l4 3-1.500 4.600h-5L8 11l4-3ZM12 8V3M16 11l4.600-1.500M14.500 15.600l2.800 3.800M9.500 15.600l-2.800 3.800M8 11 3.400 9.500",
+  chart: "M5 20v-6M12 20V9M19 20V4",
+  ticket: "M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4V6ZM14 6v2M14 11v2M14 16v2",
+  wallet: "M4 7h15v12H4V7ZM4 7l11-3v3M15 13h4",
+  chat: "M4 5h16v11H10l-4 4v-4H4V5Z",
   down: "M12 5v14M6 13l6 6 6-6",
 };
 export default function Icon({ name, size = 24 }: { name: keyof typeof PATHS; size?: number }) {

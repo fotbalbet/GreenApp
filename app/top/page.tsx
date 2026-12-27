@@ -17,7 +17,7 @@ export default async function Top() {
           <Link key={m.id} href={`/meci/${m.id}`} className="row">
             <span className="teams">{m.home_name} – {m.away_name}<br />
               <small>{dayKey(m.kickoff).slice(8)}.{dayKey(m.kickoff).slice(5, 7)}, {hour(m.kickoff)} · {LABELS[k]}</small></span>
-            <b>{v}%</b>
+            <b className="pct">{v}%</b>
           </Link>
         ))}
         {best.length === 0 && <div className="row">Nu sunt destule date încă.</div>}

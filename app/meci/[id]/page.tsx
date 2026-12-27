@@ -50,7 +50,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       <p>{dayKey(m.kickoff).split("-").reverse().join(".")}, {hour(m.kickoff)}
         {m.home_goals !== null && ` · ${m.home_goals}-${m.away_goals}`}</p>
 
-      {isLive(m) && <p style={{ color: "#d64545", fontWeight: 700, fontSize: 22 }}>
+      {isLive(m) && <p style={{ color: "var(--red)", fontWeight: 700, fontSize: 22 }}>
         {minute(m)} · {m.live_home}-{m.live_away}</p>}
       <LiveRefresh />
 

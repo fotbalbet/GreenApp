@@ -79,7 +79,7 @@ export default function MatchList({ matches }: { matches: any[] }) {
           {(!closed.includes(id) || q.trim() !== "") && <div className="box">
             {[...list].sort((a, b) => byPct ? value(b) - value(a) : Number(isFav(b)) - Number(isFav(a))).map((m) => (
               <Link key={m.id} href={`/meci/${m.id}`} className="row">
-                <span className="time" style={isLive(m) ? { color: "#d64545", fontWeight: 700 } : undefined}>
+                <span className="time" style={isLive(m) ? { color: "var(--red)", fontWeight: 700 } : undefined}>
                   {isLive(m) ? minute(m) : m.home_goals === null ? m.time : "Final"}</span>
                 <span className="teams">
                   <Logo type="teams" id={m.home_id} />{m.home_name}<br />
@@ -88,7 +88,7 @@ export default function MatchList({ matches }: { matches: any[] }) {
                     1: {Math.round(m.pred.home)}% · X: {Math.round(m.pred.draw)}% · 2: {Math.round(m.pred.away)}%
                     {m.pred.lowData ? " · puține date" : ""}</small>}
                 </span>
-                <b style={isLive(m) ? { color: "#d64545" } : undefined}>
+                <b style={isLive(m) ? { color: "var(--red)" } : undefined}>
                   {isLive(m) ? m.live_home : m.home_goals ?? ""}<br />{isLive(m) ? m.live_away : m.away_goals ?? ""}</b>
               </Link>
             ))}

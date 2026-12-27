@@ -39,7 +39,7 @@ export default function BestPick({ m, past, pick, p }: { m: any; past: any[]; pi
       <div className="box" style={{ border: "2px solid var(--top)" }}>
         <div className="row">
           <span className="teams"><b>{pickLabel(pick)}</b></span>
-          <b style={{ fontSize: 22 }}>{p}%</b>
+          <b className="pct" style={{ fontSize: 22 }}>{p}%</b>
           {m.status === "NS" && <AddPick pick={{ fixture_id: m.id, pick, probability: p,
             name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
         </div>

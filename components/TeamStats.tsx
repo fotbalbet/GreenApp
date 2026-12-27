@@ -1,6 +1,6 @@
 import { db, dayKey } from "@/lib/db";
 
-const COLORS = { V: "#1f9d55", E: "#8a8f8c", "Î": "#d64545" };
+const COLORS = { V: "#187a43", E: "#5f6b64", "Î": "#c23b3b" };
 
 export default async function TeamStats({ m, past }: { m: any; past: any[] }) {
   const teams: [number, string][] = [[m.home_id, m.home_name], [m.away_id, m.away_name]];

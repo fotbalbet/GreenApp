@@ -4,9 +4,9 @@ import { sb } from "@/lib/client";
 
 export type Fav = { teams: number[]; leagues: number[] };
 
-export const Logo = ({ type, id, size = 18 }: { type: "teams" | "leagues"; id: number; size?: number }) => (
+export const Logo = ({ type, id, size = 22 }: { type: "teams" | "leagues"; id: number; size?: number }) => (
   <img src={`https://media.api-sports.io/football/${type}/${id}.png`} alt="" width={size} height={size}
-    loading="lazy" style={{ objectFit: "contain", verticalAlign: "middle", marginRight: 6 }} />
+    loading="lazy" className="crest" style={{ objectFit: "contain", verticalAlign: "middle", marginRight: 6 }} />
 );
 
 // o singură listă pentru toate butoanele din pagină

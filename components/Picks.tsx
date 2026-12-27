@@ -70,7 +70,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
             <Link href={`/meci/${m.id}`}>{m.home_name} – {m.away_name}</Link><br />
             <b>{pickLabel(x.pick)}{x.odds ? ` @ ${x.odds}` : ""}</b>
             {x.note && <><br /><small>{x.note}</small></>}
-            {isLive(m) && <><br /><b style={{ color: "#d64545" }}>{minute(m)} · {m.live_home}-{m.live_away}</b></>}
+            {isLive(m) && <><br /><b style={{ color: "var(--red)" }}>{minute(m)} · {m.live_home}-{m.live_away}</b></>}
             {live && isLive(m) && m.live_stats && Object.entries(m.live_stats).map(([k, v]: any) =>
               <small key={k} style={{ display: "block" }}>{k}: {v[0]} – {v[1]}</small>)}
             {live && isLive(m) && <LiveOdds m={m} />}

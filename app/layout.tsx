@@ -1,7 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import localFont from "next/font/local";
 import Icon from "@/components/Icon";
+import Mark from "@/components/Mark";
+import Nav from "@/components/Nav";
 import "./globals.css";
+
+const font = localFont({ src: "./archivo.woff2", variable: "--font", weight: "100 900" });
 
 export const metadata: Metadata = {
   title: "GreenApp",
@@ -9,14 +14,14 @@ export const metadata: Metadata = {
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "GreenApp" },
 };
-export const viewport: Viewport = { themeColor: "#0c5c3a", viewportFit: "cover", interactiveWidget: "resizes-content" };
+export const viewport: Viewport = { themeColor: "#0a0f0c", viewportFit: "cover", interactiveWidget: "resizes-content" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ro">
+    <html lang="ro" className={font.variable}>
       <body>
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          GreenApp
+          <Link href="/" className="brand"><Mark />GreenApp</Link>
           <span className="links">
             <Link href="/macheta">⭐ Macheta</Link>
             <Link href="/live">🔴 Live</Link>
@@ -27,13 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
           <footer>18+. Procentele sunt estimări, nu garanții. Scorurile live pot avea o mică întârziere. <Link href="/istoric">Istoric</Link> · <Link href="/acuratete">Acuratețe</Link> · <Link href="/confidentialitate">Confidențialitate</Link> · <Link href="/setari#contact">Contact</Link></footer>
         </main>
-        <nav>
-          <Link href="/">Meciuri</Link>
-          <Link href="/top">Top 15</Link>
-          <Link href="/bilete">Bilete</Link>
-          <Link href="/bankroll">Miză</Link>
-          <Link href="/chat">Chat</Link>
-        </nav>
+        <Nav />
       </body>
     </html>
   );

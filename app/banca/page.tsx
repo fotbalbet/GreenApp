@@ -115,7 +115,7 @@ export default function Banca() {
         {monthly.map((x) => (
           <div className="row" key={x.m} style={{ display: "block" }}>
             <div>{x.m}: <b>{lei(x.p)}</b> · ROI {x.r.toFixed(1)}%</div>
-            <div style={{ height: 10, width: `${(Math.abs(x.p) / max) * 100}%`, background: x.p >= 0 ? "#1f9d55" : "#d64545" }} />
+            <div style={{ height: 10, width: `${(Math.abs(x.p) / max) * 100}%`, background: x.p >= 0 ? "var(--top)" : "var(--red)" }} />
           </div>
         ))}
         {!monthly.length && <div className="row">Nu ai încă bilete cu cotă și miză.</div>}

@@ -116,7 +116,7 @@ export default function Tickets() {
         <div className="days">
           {[["open", "În curs"], ["won", "Câștigate"], ["lost", "Pierdute"], ["void", "Anulate"]].map(([k, n]) => (
             <button key={k} onClick={() => { setTab(k); setDate(""); }}
-              style={tab === k ? { background: "var(--top)", color: "#fff" } : undefined}>
+              style={tab === k ? { background: "var(--top)", color: "var(--on)" } : undefined}>
               {n} ({tickets.filter((t) => result(t) === k).length})</button>
           ))}
         </div>
@@ -144,7 +144,7 @@ export default function Tickets() {
                 <small>{i.fixtures.leagues?.country}: {i.fixtures.leagues?.name} · {new Date(i.fixtures.kickoff).toLocaleString("ro-RO",
                   { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small><br />
                 {i.fixtures.home_name} – {i.fixtures.away_name}<br /><small>{label(i.pick)}</small>
-                {isLive(i.fixtures) && <><br /><b style={{ color: "#d64545" }}>
+                {isLive(i.fixtures) && <><br /><b style={{ color: "var(--red)" }}>
                   {minute(i.fixtures)} · {i.fixtures.live_home}-{i.fixtures.live_away}</b></>}</span>
               <span>{mark(i)}</span>
             </div>
