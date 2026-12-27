@@ -1,6 +1,6 @@
 import { WIN } from "@/lib/result";
 import { db, history } from "@/lib/db";
-import { train, predict, totals, pickLabel, LABELS } from "@/lib/calcul";
+import { train, predict, totals, teamCards, pickLabel, LABELS } from "@/lib/calcul";
 
 export const revalidate = 86400; // recalculat o dată pe zi
 export const maxDuration = 300;
@@ -23,7 +23,14 @@ export default async function Accuracy() {
       const prior = all.filter((m) => Date.parse(m.kickoff) < from);
       const model = train(prior, from);
       for (const m of test) {
-        for (const [kind, lines] of [["corners", [8.5, 9.5, 10.5]], ["cards", [3.5, 4.5, 5.5]]] as const) {
+        if (m.home_cards !== null) {
+          for (const [k, team, opp, got] of [["hcards_1.5", m.home_id, m.away_id, m.home_cards],
+            ["acards_1.5", m.away_id, m.home_id, m.away_cards]] as const) {
+            const x = teamCards(prior, team, opp, [1.5]);
+            if (x) extra.push({ k, p: x[0].p, ok: got > 1.5 });
+          }
+        }
+        for (const [kind, lines] of [["corners", [7.5, 8.5, 9.5, 10.5]], ["cards", [3.5, 4.5, 5.5]]] as const) {
           if (m["home_" + kind] === null) continue;
           for (const x of totals(prior, m.home_id, m.away_id, kind, [...lines]) ?? [])
             extra.push({ k: `${kind}_${x.line}`, p: x.p, ok: m["home_" + kind] + m["away_" + kind] > x.line });
@@ -63,7 +70,7 @@ export default async function Accuracy() {
       {table("După tipul de pronostic (doar cele de minimum 60%)",
         (Object.keys(LABELS) as Key[]).map((k) => [LABELS[k], rows.filter((r) => r.k === k && r.p >= 60)]))}
       {table("Cornere și cartonașe",
-        ["corners_8.5", "corners_9.5", "corners_10.5", "cards_3.5", "cards_4.5", "cards_5.5"]
+        ["corners_7.5", "corners_8.5", "corners_9.5", "corners_10.5", "cards_3.5", "cards_4.5", "cards_5.5", "hcards_1.5", "acards_1.5"]
           .map((k) => [pickLabel(k), extra.filter((r) => r.k === k)]))}
     </>
   );

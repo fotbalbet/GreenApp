@@ -5,8 +5,9 @@ import TeamStats from "@/components/TeamStats";
 import LiveRefresh from "@/components/LiveRefresh";
 import { isLive, minute } from "@/lib/live";
 import MatchExtra from "@/components/MatchExtra";
+import BestPick from "@/components/BestPick";
 import AddPick from "@/components/AddPick";
-import { train, predict, totals, LABELS } from "@/lib/calcul";
+import { train, predict, totals, teamCards, LABELS } from "@/lib/calcul";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +24,20 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   const past = (await history(m.league_id)).filter((x) => x.kickoff < m.kickoff);
   const p = predict(train(past), m.home_id, m.away_id);
   const extra = [
-    ["Cornere", totals(past, m.home_id, m.away_id, "corners", [8.5, 9.5, 10.5])],
+    ["Cornere", totals(past, m.home_id, m.away_id, "corners", [7.5, 8.5, 9.5, 10.5])],
     ["Cartonașe", totals(past, m.home_id, m.away_id, "cards", [3.5, 4.5, 5.5])],
+    ["Cartonașe gazde", teamCards(past, m.home_id, m.away_id, [1.5])],
+    ["Cartonașe oaspeți", teamCards(past, m.away_id, m.home_id, [1.5])],
     ["Șuturi", totals(past, m.home_id, m.away_id, "shots", [21.5, 24.5])],
   ] as const;
+  const codes: Record<string, string> = {
+    "Cornere": "corners", "Cartonașe": "cards", "Cartonașe gazde": "hcards", "Cartonașe oaspeți": "acards" };
+  // toate pronosticurile posibile, cel mai mare procent primul
+  const best = [
+    ...(p && !p.lowData ? Object.keys(LABELS).map((k) => ({ pick: k, p: p[k as keyof typeof LABELS] })) : []),
+    ...extra.flatMap(([title, lines]) => codes[title] && lines
+      ? lines.map((x) => ({ pick: `${codes[title]}_${x.line}`, p: x.p })) : []),
+  ].sort((a, b) => b.p - a.p)[0];
 
   return (
     <>
@@ -41,6 +52,8 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       {isLive(m) && <p style={{ color: "#d64545", fontWeight: 700, fontSize: 22 }}>
         {minute(m)} · {m.live_home}-{m.live_away}</p>}
       <LiveRefresh />
+
+      {best && <BestPick m={m} past={past} pick={best.pick} p={best.p} />}
 
       <h2>Goluri și rezultat{p?.lowData ? " (puține date, orientativ)" : ""}</h2>
       <div className="box">
@@ -64,7 +77,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
                 <span className="teams">Peste {x.line}</span>
                 <b>{x.p}%</b>
                 {m.status === "NS" && title !== "Șuturi" && <AddPick pick={{ fixture_id: m.id,
-                  pick: `${title === "Cornere" ? "corners" : "cards"}_${x.line}`, probability: x.p,
+                  pick: `${codes[title]}_${x.line}`, probability: x.p,
                   name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
               </div>
             ))

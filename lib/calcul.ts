@@ -39,7 +39,8 @@ export function predict(m: ReturnType<typeof train>, home: number, away: number)
   const ph = poisson(m.muH * m.att[home] * m.def[away], 12);
   const pa = poisson(m.muA * m.att[away] * m.def[home], 12);
   const r = { home: 0, draw: 0, away: 0, over15: 0, over25: 0, over35: 0, gg: 0,
-    dc1x: 0, dcx2: 0, dc12: 0, homescores: 0, awayscores: 0 };
+    dc1x: 0, dcx2: 0, dc12: 0, homescores: 0, awayscores: 0,
+    dc1xo: 0, dcx2o: 0, home2: 0, away2: 0 };
   let sum = 0;
   ph.forEach((a, i) => pa.forEach((b, j) => {
     const p = a * b;
@@ -54,6 +55,10 @@ export function predict(m: ReturnType<typeof train>, home: number, away: number)
     if (i !== j) r.dc12 += p;
     if (i) r.homescores += p;
     if (j) r.awayscores += p;
+    if (i >= j && i + j > 1) r.dc1xo += p;
+    if (i <= j && i + j > 1) r.dcx2o += p;
+    if (i > 1) r.home2 += p;
+    if (j > 1) r.away2 += p;
   }));
   for (const k of Object.keys(r) as (keyof typeof r)[]) r[k] = pct(r[k] / sum);
   return { ...r, lowData: Math.min(m.games[home], m.games[away]) < 8 };
@@ -64,13 +69,30 @@ export const LABELS = {
   over25: "Peste 2.5 goluri", over35: "Peste 3.5 goluri", gg: "Ambele marchează",
   dc1x: "Șansă dublă 1X", dcx2: "Șansă dublă X2", dc12: "Șansă dublă 12",
   homescores: "Gazdele marchează", awayscores: "Oaspeții marchează",
+  dc1xo: "1X și peste 1.5 goluri", dcx2o: "X2 și peste 1.5 goluri",
+  home2: "Gazdele marchează 2+", away2: "Oaspeții marchează 2+",
 } as const;
 
 // eticheta unui pronostic; cornerele și cartonașele au forma "corners_8.5"
 export function pickLabel(k: string): string {
   const [kind, line] = k.split("_");
   if (!line) return LABELS[k as keyof typeof LABELS];
-  return `Peste ${line} ${kind === "corners" ? "cornere" : "cartonașe"}`;
+  const what: Record<string, string> = {
+    corners: "cornere", cards: "cartonașe", hcards: "cartonașe gazde", acards: "cartonașe oaspeți" };
+  return `Peste ${line} ${what[kind]}`;
+}
+
+// Cartonașe pentru o singură echipă: ce ia ea și ce iau de obicei adversarii celeilalte
+export function teamCards(list: any[], team: number, opp: number, lines: number[]) {
+  const avg = (id: number, own: boolean) => {
+    const v = list.filter((m) => (m.home_id === id || m.away_id === id) && m.home_cards !== null).slice(0, 15)
+      .map((m) => ((m.home_id === id) === own ? m.home_cards : m.away_cards) as number);
+    return v.length < 5 ? null : v.reduce((a, b) => a + b, 0) / v.length;
+  };
+  const a = avg(team, true), b = avg(opp, false);
+  if (a === null || b === null) return null;
+  const p = poisson((a + b) / 2, Math.ceil(Math.max(...lines)));
+  return lines.map((line) => ({ line, p: pct(1 - p.slice(0, Math.floor(line) + 1).reduce((s, x) => s + x, 0)) }));
 }
 
 // Cornere, cartonașe, șuturi: media dintre ce face o echipă și ce primește adversara

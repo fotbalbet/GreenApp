@@ -6,7 +6,7 @@ import { itemResult } from "@/lib/result";
 import { pickLabel, LABELS } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
 
-const CODES = [...Object.keys(LABELS), "corners_8.5", "corners_9.5", "corners_10.5", "cards_3.5", "cards_4.5", "cards_5.5"];
+const CODES = [...Object.keys(LABELS), "corners_7.5", "corners_8.5", "corners_9.5", "corners_10.5", "cards_3.5", "cards_4.5", "cards_5.5", "hcards_1.5", "acards_1.5"];
 const when = (d: string) => new Date(d).toLocaleString("ro-RO",
   { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 

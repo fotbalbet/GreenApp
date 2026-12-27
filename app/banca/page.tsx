@@ -4,8 +4,8 @@ import Link from "next/link";
 import { sb } from "@/lib/client";
 import { result, profit, itemResult } from "@/lib/result";
 
-const kind = (p: string) => p.startsWith("corners") ? "Cornere" : p.startsWith("cards") ? "Cartonașe"
-  : ["home", "draw", "away", "dc1x", "dcx2", "dc12"].includes(p) ? "1X2" : "Goluri";
+const kind = (p: string) => p.startsWith("corners") ? "Cornere" : p.includes("cards") ? "Cartonașe"
+  : ["home", "draw", "away", "dc1x", "dcx2", "dc12", "dc1xo", "dcx2o"].includes(p) ? "1X2" : "Goluri";
 const KINDS = ["Goluri", "1X2", "Cornere", "Cartonașe"];
 const num = (s: string) => Number(s.replace(",", "."));
 const lei = (x: number) => x.toFixed(2) + " lei";
