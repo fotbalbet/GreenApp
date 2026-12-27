@@ -63,9 +63,11 @@ export async function GET(req: Request) {
     const r = result(t);
     if (r === "open") continue;
     if (!t.manual_result)
-      await push(t.user_id, r === "won" ? "✅ Bilet câștigător" : "❌ Bilet pierdut",
+      await push(t.user_id, r === "won" ? "✅ Bilet câștigător" : r === "void" ? "Bilet anulat" : "❌ Bilet pierdut",
         `${t.ticket_items.length} meciuri${t.odds ? `, cota ${t.odds}` : ""}`, "/bilete");
-    await db.from("tickets").update({ notified_result: true }).eq("id", t.id);
+    await db.from("tickets").update({ notified_result: true,
+      // rămâne anulat chiar dacă meciul se reprogramează
+      ...(r === "void" ? { manual_result: "void" } : {}) }).eq("id", t.id);
     done++;
   }
   return Response.json({ started: unique.size, checked: due.length, tickets: done });

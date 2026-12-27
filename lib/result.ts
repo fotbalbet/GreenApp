@@ -1,3 +1,5 @@
+import { CODES } from "@/lib/calcul";
+
 export const WIN: Record<string, (h: number, a: number) => boolean> = {
   home: (h, a) => h > a, draw: (h, a) => h === a, away: (h, a) => h < a,
   over15: (h, a) => h + a > 1, over25: (h, a) => h + a > 2, over35: (h, a) => h + a > 3,
@@ -8,25 +10,53 @@ export const WIN: Record<string, (h: number, a: number) => boolean> = {
   home2: (h) => h > 1, away2: (_, a) => a > 1,
 };
 
-// true = ieșit, false = pierdut, null = încă nu știm
+// Meci anulat, întrerupt sau decis la masa verde: selecția nu se pune.
+// Cel amânat devine anulat la 48 de ore după ora la care trebuia să înceapă.
+export const isVoid = (f: any): boolean =>
+  ["CANC", "ABD", "AWD", "WO"].includes(f?.status) ||
+  (f?.status === "PST" && Date.now() - Date.parse(f.kickoff) > 48 * 36e5);
+
+// true = ieșit, false = pierdut, null = încă nu știm (sau meci anulat)
 export function itemResult(i: any): boolean | null {
   const f = i.fixtures;
-  if (f.home_goals === null) return null;
+  if (isVoid(f) || f.home_goals == null) return null;
   const [kind, line] = i.pick.split("_");
-  if (!line) return WIN[i.pick](f.home_goals, f.away_goals);
+  if (!line) return WIN[i.pick]?.(f.home_goals, f.away_goals) ?? null;
   if (kind === "hcards" || kind === "acards") {
     const v = f[kind === "hcards" ? "home_cards" : "away_cards"];
-    return v === null ? null : v > Number(line);
+    return v == null ? null : v > Number(line);
   }
-  if (f["home_" + kind] === null) return null;
+  if (f["home_" + kind] == null || f["away_" + kind] == null) return null;
   return f["home_" + kind] + f["away_" + kind] > Number(line);
 }
 
 export function result(t: any): "won" | "lost" | "void" | "open" {
   if (t.manual_result) return t.manual_result;
-  const r = (t.ticket_items ?? []).map(itemResult);
+  const items = t.ticket_items ?? [];
+  const played = items.filter((i: any) => !isVoid(i.fixtures));
+  const r = played.map(itemResult);
   if (r.includes(false)) return "lost";
-  return r.length && r.every((x: any) => x === true) ? "won" : "open";
+  if (items.length && !played.length) return "void";
+  if (!r.length || !r.every((x: any) => x === true)) return "open";
+  // un meci anulat scade cota: biletul cu bani așteaptă cota recalculată de agenție
+  return played.length < items.length && t.odds ? "open" : "won";
+}
+
+// restul selecțiilor au ieșit, dar un meci a fost anulat
+export const needsOdds = (t: any): boolean => {
+  const items = t.ticket_items ?? [];
+  const played = items.filter((i: any) => !isVoid(i.fixtures));
+  return result(t) === "open" && played.length > 0 && played.length < items.length
+    && played.every((i: any) => itemResult(i) === true);
+};
+
+// rezultatul unui pronostic de la Macheta sau Live
+export function pickOutcome(x: any): "won" | "lost" | "void" | "open" {
+  if (x.result === "void") return "void";
+  if (!CODES.includes(x.pick)) return x.result ?? (isVoid(x.fixtures) ? "void" : "open");
+  if (isVoid(x.fixtures)) return "void";
+  const r = itemResult(x);
+  return r === null ? "open" : r ? "won" : "lost";
 }
 
 export const profit = (t: any) =>

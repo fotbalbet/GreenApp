@@ -26,8 +26,8 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   const extra = [
     ["Cornere", totals(past, m.home_id, m.away_id, "corners", [7.5, 8.5, 9.5, 10.5])],
     ["Cartonașe", totals(past, m.home_id, m.away_id, "cards", [3.5, 4.5, 5.5])],
-    ["Cartonașe gazde", teamCards(past, m.home_id, m.away_id, [1.5])],
-    ["Cartonașe oaspeți", teamCards(past, m.away_id, m.home_id, [1.5])],
+    ["Cartonașe gazde", teamCards(past, m.home_id, m.away_id, "home", [1.5])],
+    ["Cartonașe oaspeți", teamCards(past, m.away_id, m.home_id, "away", [1.5])],
     ["Șuturi", totals(past, m.home_id, m.away_id, "shots", [21.5, 24.5])],
   ] as const;
   const codes: Record<string, string> = {

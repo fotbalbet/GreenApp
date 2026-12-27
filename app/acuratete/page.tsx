@@ -24,9 +24,9 @@ export default async function Accuracy() {
       const model = train(prior, from);
       for (const m of test) {
         if (m.home_cards !== null) {
-          for (const [k, team, opp, got] of [["hcards_1.5", m.home_id, m.away_id, m.home_cards],
-            ["acards_1.5", m.away_id, m.home_id, m.away_cards]] as const) {
-            const x = teamCards(prior, team, opp, [1.5]);
+          for (const [k, team, opp, side, got] of [["hcards_1.5", m.home_id, m.away_id, "home", m.home_cards],
+            ["acards_1.5", m.away_id, m.home_id, "away", m.away_cards]] as const) {
+            const x = teamCards(prior, team, opp, side, [1.5]);
             if (x) extra.push({ k, p: x[0].p, ok: got > 1.5 });
           }
         }

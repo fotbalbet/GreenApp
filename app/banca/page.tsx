@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { sb } from "@/lib/client";
-import { result, profit, itemResult } from "@/lib/result";
+import { result, profit, itemResult, needsOdds } from "@/lib/result";
 
 const kind = (p: string) => p.startsWith("corners") ? "Cornere" : p.includes("cards") ? "Cartonașe"
   : ["home", "draw", "away", "dc1x", "dcx2", "dc12", "dc1xo", "dcx2o"].includes(p) ? "1X2" : "Goluri";
@@ -28,7 +28,7 @@ export default function Banca() {
     setLogged(!!data.session);
     if (!data.session) return;
     const b = await sb.from("bankrolls").select("start_amount").maybeSingle();
-    const t = await sb.from("tickets").select("*, ticket_items(pick, probability, fixtures(home_goals, away_goals, home_corners, away_corners, home_cards, away_cards))")
+    const t = await sb.from("tickets").select("*, ticket_items(pick, probability, fixtures(status, kickoff, home_goals, away_goals, home_ht, away_ht, home_corners, away_corners, home_cards, away_cards))")
       .not("stake", "is", null).not("odds", "is", null).order("created_at", { ascending: false }).limit(1000);
     if (b.error || t.error) return setMsg((b.error || t.error)!.message);
     const s = Number(b.data?.start_amount ?? 0);
@@ -48,6 +48,14 @@ export default function Banca() {
 
   if (logged === null) return <p>Se încarcă...</p>;
   if (!logged) return <p><Link href="/login"><b>Intră în cont ca să îți vezi banca</b></Link></p>;
+
+  // meci anulat pe un bilet câștigat: agenția plătește la o cotă mai mică
+  function newOdds(t: any) {
+    const o = num(prompt(`Cota recalculată de agenție (acum ${t.odds}). Biletul va fi marcat câștigat.`) || "");
+    if (!o) return;
+    if (!(o > 1)) return setMsg("Cota trebuie să fie mai mare de 1.");
+    run(sb.from("tickets").update({ odds: o, manual_result: "won" }).eq("id", t.id));
+  }
 
   const balance = start + tickets.reduce((s, t) => s + profit(t), 0);
   const open = tickets.filter((t) => result(t) === "open").reduce((s, t) => s + Number(t.stake), 0);
@@ -130,6 +138,10 @@ export default function Banca() {
         <div className="box" key={t.id}>
           {row(`${new Date(t.created_at).toLocaleDateString("ro-RO")} · cota ${t.odds} · ${t.stake} lei`,
             { won: "✅", lost: "❌", void: "anulat", open: "⏳" }[result(t)])}
+          {result(t) === "open" && t.ticket_items.length > 1 && <div className="row">
+            <span>{needsOdds(t) ? <b>Un meci a fost anulat, restul au ieșit.</b> : <small>Meci anulat și bilet câștigat?</small>}</span>
+            <button onClick={() => newOdds(t)}>Pune cota nouă</button>
+          </div>}
           <div className="row">
             <select value={t.manual_result ?? ""} onChange={(e) =>
               run(sb.from("tickets").update({ manual_result: e.target.value || null }).eq("id", t.id))}>

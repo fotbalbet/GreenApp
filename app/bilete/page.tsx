@@ -5,10 +5,11 @@ import { sb } from "@/lib/client";
 import { Pick, readDraft, saveDraft } from "@/components/AddPick";
 import { pickLabel as label } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
-import { itemResult, result } from "@/lib/result";
+import { itemResult, isVoid, needsOdds, result } from "@/lib/result";
 
 const chance = (d: Pick[]) => (d.reduce((s, x) => s * (x.probability / 100), 1) * 100).toFixed(1);
 const mark = (i: any) => {
+  if (isVoid(i.fixtures)) return "anulat";
   const r = itemResult(i);
   return r === null ? "⏳" : r ? "✅" : "❌";
 };
@@ -135,6 +136,8 @@ export default function Tickets() {
           </div>
           <div className="row"><button onClick={() => copy(t.ticket_items.map((i: any) =>
             `${i.fixtures.home_name} – ${i.fixtures.away_name}: ${label(i.pick)}`))}>📋 Copiază biletul</button></div>
+          {needsOdds(t) && <div className="row"><Link href="/banca">
+            <b>Un meci a fost anulat, restul au ieșit. Pune cota recalculată în Banca mea →</b></Link></div>}
           {t.ticket_items.map((i: any) => (
             <div className="row" key={i.id}>
               <span className="teams">

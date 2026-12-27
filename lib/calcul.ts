@@ -83,8 +83,18 @@ export function pickLabel(k: string): string {
   return `Peste ${line} ${what[kind]}`;
 }
 
+// Mediile pe 15 meciuri exagerează extremele, așa că procentul e apropiat de cel al ligii.
+// Cât contează echipele (restul e media ligii), ales pe meciuri reale din aug.–oct. 2026.
+const TRUST = { corners: 0.4, cards: 0.3, shots: 0.8, team: 0.45 };
+function adjust(p: number, values: number[], line: number, trust: number) {
+  const logit = (x: number) => Math.log(x / (1 - x));
+  const league = logit((values.filter((v) => v > line).length + 1) / (values.length + 2));
+  const own = logit(Math.min(Math.max(p, 0.005), 0.995));
+  return pct(1 / (1 + Math.exp(-(league + trust * (own - league)))));
+}
+
 // Cartonașe pentru o singură echipă: ce ia ea și ce iau de obicei adversarii celeilalte
-export function teamCards(list: any[], team: number, opp: number, lines: number[]) {
+export function teamCards(list: any[], team: number, opp: number, side: "home" | "away", lines: number[]) {
   const avg = (id: number, own: boolean) => {
     const v = list.filter((m) => (m.home_id === id || m.away_id === id) && m.home_cards !== null).slice(0, 15)
       .map((m) => ((m.home_id === id) === own ? m.home_cards : m.away_cards) as number);
@@ -93,7 +103,9 @@ export function teamCards(list: any[], team: number, opp: number, lines: number[
   const a = avg(team, true), b = avg(opp, false);
   if (a === null || b === null) return null;
   const p = poisson((a + b) / 2, Math.ceil(Math.max(...lines)));
-  return lines.map((line) => ({ line, p: pct(1 - p.slice(0, Math.floor(line) + 1).reduce((s, x) => s + x, 0)) }));
+  const league = list.filter((m) => m[side + "_cards"] !== null).map((m) => m[side + "_cards"] as number);
+  return lines.map((line) => ({ line,
+    p: adjust(1 - p.slice(0, Math.floor(line) + 1).reduce((s, x) => s + x, 0), league, line, TRUST.team) }));
 }
 
 // Cornere, cartonașe, șuturi: media dintre ce face o echipă și ce primește adversara
@@ -109,7 +121,10 @@ export function totals(list: any[], home: number, away: number, kind: "corners" 
   if (a === null || b === null || c === null || d === null) return null;
   const l = (a + b + c + d) / 2;
   const p = poisson(l, Math.ceil(Math.max(...lines)));
-  return lines.map((line) => ({ line, p: pct(1 - p.slice(0, Math.floor(line) + 1).reduce((s, x) => s + x, 0)) }));
+  const league = list.filter((m) => m["home_" + kind] !== null)
+    .map((m) => (m["home_" + kind] + m["away_" + kind]) as number);
+  return lines.map((line) => ({ line,
+    p: adjust(1 - p.slice(0, Math.floor(line) + 1).reduce((s, x) => s + x, 0), league, line, TRUST[kind]) }));
 }
 
 // pronosticurile care se pot alege din listă (rezultatul vine automat)

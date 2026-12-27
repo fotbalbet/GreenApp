@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import LiveOdds from "@/components/LiveOdds";
 import { sb } from "@/lib/client";
-import { itemResult } from "@/lib/result";
+import { pickOutcome } from "@/lib/result";
 import { pickLabel, CODES } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
 
@@ -60,9 +60,8 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
   const card = (x: any) => {
     const m = x.fixtures;
     const coded = CODES.includes(x.pick);
-    const auto = coded ? itemResult({ pick: x.pick, fixtures: m }) : null;
     // la pronosticurile din listă rezultatul vine din scor; manual se poate doar anula
-    const r = x.result === "void" ? "void" : coded ? (auto === null ? "open" : auto ? "won" : "lost") : x.result;
+    const r = pickOutcome(x);
     return (
       <div className="box" key={x.id} style={{ marginBottom: 8 }}>
         <div className="row">
@@ -94,18 +93,13 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
   const days = [...new Set(rows.map(dayOf))];
   const current = day || days[0];
   const shown = live ? rows : rows.filter((x) => dayOf(x) === current);
-  const outcome = (x: any) => {
-    if (x.result) return x.result;
-    const r = itemResult({ pick: x.pick, fixtures: x.fixtures });
-    return r === null ? "open" : r ? "won" : "lost";
-  };
-  const count = (r: string) => shown.filter((x) => outcome(x) === r).length;
+  const count = (r: string) => shown.filter((x) => pickOutcome(x) === r).length;
   const won = count("won"), lost = count("lost");
 
   const group = (title: string, list: any[], pct: number) => list.length > 0 && (
     <>
       <h2>{title} · {pct}% din bancă{bank > 0 ? ` = ${(bank * pct / 100).toFixed(2)} lei` : ""}
-        {list.every((x) => x.odds) ? ` · cotă ${list.reduce((s, x) => s * x.odds, 1).toFixed(2)}` : ""}</h2>
+        {list.every((x) => x.odds) ? ` · cotă ${list.reduce((s, x) => pickOutcome(x) === "void" ? s : s * x.odds, 1).toFixed(2)}` : ""}</h2>
       {list.map(card)}
     </>
   );

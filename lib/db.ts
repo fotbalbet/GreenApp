@@ -14,6 +14,7 @@ export async function history(league: number): Promise<any[]> {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db().from("fixtures").select("*")
       .eq("league_id", league).not("home_goals", "is", null)
+      .not("status", "in", "(AWD,ABD,WO)") // scorurile de la masa verde strică mediile
       .order("kickoff", { ascending: false }).order("id").range(from, from + 999);
     if (error) throw new Error(error.message);
     out.push(...data);

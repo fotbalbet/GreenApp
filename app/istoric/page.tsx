@@ -1,6 +1,6 @@
 import { admin } from "@/lib/server";
-import { itemResult } from "@/lib/result";
-import { pickLabel, CODES } from "@/lib/calcul";
+import { pickOutcome } from "@/lib/result";
+import { pickLabel } from "@/lib/calcul";
 import { dayKey } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -9,11 +9,7 @@ export default async function History() {
   const { data, error } = await admin().from("admin_picks").select("*, fixtures(*)")
     .order("created_at", { ascending: false }).limit(1000);
   if (error) return <p>Eroare: {error.message}</p>;
-  const rows = data.map((x) => {
-    const coded = CODES.includes(x.pick);
-    const auto = coded ? itemResult({ pick: x.pick, fixtures: x.fixtures }) : null;
-    return { ...x, r: x.result === "void" ? "void" : coded ? (auto === null ? "open" : auto ? "won" : "lost") : x.result ?? "open" };
-  });
+  const rows = data.map((x) => ({ ...x, r: pickOutcome(x) }));
 
   return (
     <>
