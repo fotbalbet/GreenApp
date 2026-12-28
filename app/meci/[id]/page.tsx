@@ -8,6 +8,7 @@ import Standings from "@/components/Standings";
 import MatchExtra from "@/components/MatchExtra";
 import BestPick from "@/components/BestPick";
 import AddPick from "@/components/AddPick";
+import Why from "@/components/Why";
 import { train, predict, totals, teamCards, LABELS } from "@/lib/calcul";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,8 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   if (!m) notFound();
   // doar meciuri de dinaintea acestuia
   const past = (await history(m.league_id)).filter((x) => x.kickoff < m.kickoff);
-  const p = predict(train(past), m.home_id, m.away_id);
+  const model = train(past);
+  const p = predict(model, m.home_id, m.away_id);
   const extra = [
     ["Cornere", totals(past, m.home_id, m.away_id, "corners", [7.5, 8.5, 9.5, 10.5])],
     ["Cartonașe", totals(past, m.home_id, m.away_id, "cards", [3.5, 4.5, 5.5])],
@@ -57,6 +59,10 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       <Standings m={m} />
 
       {best && <BestPick m={m} past={past} pick={best.pick} p={best.p} />}
+      <Why first={best?.pick} home={m.home_name} away={m.away_name}
+        goals={p && { p, muH: model.muH, muA: model.muA, attH: model.att[m.home_id], defH: model.def[m.home_id],
+          attA: model.att[m.away_id], defA: model.def[m.away_id], n: Math.min(model.games[m.home_id], model.games[m.away_id]) }}
+        lines={Object.fromEntries(extra.flatMap(([title, l]) => codes[title] && l ? l.map((x) => [`${codes[title]}_${x.line}`, x]) : []))} />
 
       <h2>Goluri și rezultat{p?.lowData ? " (puține date, orientativ)" : ""}</h2>
       <div className="box">
