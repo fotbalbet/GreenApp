@@ -243,3 +243,10 @@ body:has(.land) main{max-width:980px;padding:0 20px}
 /* șuturi */
 .shots.table th,.shots.table td{width:32%;padding:9px 4px}.shots.table .team{padding-left:12px}
 .shots.table .team{width:36%}.shots.table tr:first-child th{border-top:0}
+
+/* banca pe luni și ani */
+.cmp{border-bottom:1px solid var(--line)}.cmp:last-child{border-bottom:0}.cmp.on{background:#25e06b1c}
+.cmp>span{display:flex;justify-content:space-between;gap:12px}.cmp>span b:first-child{text-transform:capitalize}
+.cmp i{display:block;height:8px;margin:7px 0 6px;border-radius:4px;background:var(--lift);overflow:hidden}
+.cmp em{display:block;height:100%;border-radius:4px;background:var(--top)}
+.cmp small{color:var(--mut)}

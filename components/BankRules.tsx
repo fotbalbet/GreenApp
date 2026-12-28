@@ -43,7 +43,7 @@ export default function BankRules({ rules, bank, reload }: { rules: Rules | null
             onClick={() => run("set_stake_pct", { pct: p }, `Regula e ${p}% din bancă.`)}>{p}% din bancă</button>)}
         </div>
         <small className="hint" style={{ margin: 0 }}>{bank.stake ? `Acum înseamnă ${lei(bank.stake)}. Te anunțăm când pui mai mult.`
-          : rules ? "Pune mai sus banca de start, ca să-ți calculăm suma." : "Alege una și te anunțăm când pui mai mult."}</small>
+          : rules ? "Pune mai sus bani în bancă, ca să-ți calculăm suma." : "Alege una și te anunțăm când pui mai mult."}</small>
 
         <b style={{ marginTop: 8 }}>Limita de pierdere pe lună</b>
         {limit !== null && <>
