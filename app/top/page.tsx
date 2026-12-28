@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Ask from "@/components/Ask";
 import { dayKey, hour } from "@/lib/db";
 import { LABELS } from "@/lib/calcul";
 import { bestPicks } from "@/lib/best";
@@ -12,7 +13,7 @@ export default async function Top() {
   return (
     <>
       <Link href="/rezumat" className="strip"><span><small>Rezumatul zilei</small><b>Câte au ieșit ieri?</b></span></Link>
-      <h2>Top 15 pentru următoarele 48 de ore</h2>
+      <h2>Top 15 pentru următoarele 48 de ore <Ask to="ce-inseamna-70" /></h2>
       <div className="box">
         {best.map(({ m, k, v }) => (
           <Link key={m.id} href={`/meci/${m.id}`} className="row">

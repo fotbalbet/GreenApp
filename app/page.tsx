@@ -2,6 +2,7 @@ import Link from "next/link";
 import LiveRefresh from "@/components/LiveRefresh";
 import MatchList from "@/components/MatchList";
 import { db, dayKey, hour, TZ } from "@/lib/db";
+import { LESSONS } from "@/lib/lessons";
 import { newsImage } from "@/lib/news";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const matches = data.filter((m) => dayKey(m.kickoff) === d)
     .map((m) => ({ ...m, time: hour(m.kickoff), title: `${m.leagues.country}: ${m.leagues.name}` }));
 
+  const lesson = LESSONS[Math.floor(Date.parse(today) / 864e5) % LESSONS.length]; // alta în fiecare zi
+
   return (
     <>
       <div className="days">
@@ -39,6 +42,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           <span><small>Știri în cifre</small><b>{news.title}</b></span>
         </Link>
       )}
+      {!news && d === today && <Link href={`/invata/${lesson.slug}`} className="strip"><span><small>Învață cifrele</small><b>{lesson.title}</b></span></Link>}
       <LiveRefresh />
       <MatchList key={d} matches={matches} />
     </>

@@ -1,4 +1,5 @@
 import AddPick from "@/components/AddPick";
+import Ask from "@/components/Ask";
 import { pickLabel } from "@/lib/calcul";
 import { itemResult } from "@/lib/result";
 
@@ -35,7 +36,7 @@ export default function BestPick({ m, past, pick, p }: { m: any; past: any[]; pi
 
   return (
     <>
-      <h2>⭐ Cel mai mare procentaj</h2>
+      <h2>⭐ Cel mai mare procentaj <Ask to="procent-si-cota" /></h2>
       <div className="box" style={{ border: "2px solid var(--top)" }}>
         <div className="row">
           <span className="teams"><b>{pickLabel(pick)}</b></span>

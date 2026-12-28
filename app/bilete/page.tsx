@@ -4,6 +4,7 @@ import Link from "next/link";
 import { sb } from "@/lib/client";
 import PauseGate from "@/components/Pause";
 import BetTabs from "@/components/BetTabs";
+import Ask from "@/components/Ask";
 import { checkStake, lei, loadBank } from "@/lib/bank";
 import { Pick, readDraft, saveDraft } from "@/components/AddPick";
 import { pickLabel as label } from "@/lib/calcul";
@@ -111,7 +112,7 @@ function Tickets() {
         ))}
         {!draft.length && <div className="row">Deschide un meci și apasă + sau generează automat.</div>}
       </div>
-      {draft.length > 0 && <p>Șansa estimată să iasă tot biletul: <b>{chance(draft)}%</b></p>}
+      {draft.length > 0 && <p>Șansa estimată să iasă tot biletul: <b>{chance(draft)}%</b> <Ask to="bilete-lungi" /></p>}
       {draft.length > 0 && (logged
         ? <div className="form">
             <input inputMode="decimal" placeholder="Cota de la agenție" value={odds} onChange={(e) => setOdds(e.target.value)} />

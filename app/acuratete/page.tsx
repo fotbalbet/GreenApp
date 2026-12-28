@@ -1,3 +1,4 @@
+import Ask from "@/components/Ask";
 import { WIN } from "@/lib/result";
 import { db, history } from "@/lib/db";
 import { train, predict, totals, teamCards, pickLabel, LABELS } from "@/lib/calcul";
@@ -63,7 +64,7 @@ export default async function Accuracy() {
 
   return (
     <>
-      <p>Test pe {matches.size} meciuri din ultimele {WEEKS} săptămâni. Cu cât „ieșite” e mai aproape de „estimat”, cu atât procentele sunt mai bune.</p>
+      <p>Test pe {matches.size} meciuri din ultimele {WEEKS} săptămâni. Cu cât „ieșite” e mai aproape de „estimat”, cu atât procentele sunt mai bune. <Ask to="cum-citesti-acuratetea" /></p>
       {table("După cât de mare a fost procentul",
         ([[50, 60], [60, 70], [70, 80], [80, 101]] as const).map(([a, b]) =>
           [b > 100 ? "80% și peste" : `${a}–${b}%`, rows.filter((r) => r.p >= a && r.p < b)]))}

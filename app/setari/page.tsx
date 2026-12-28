@@ -13,6 +13,8 @@ export default function Settings() {
       <Account />
       <h2>Notificări</h2>
       <Notify />
+      <h2>Ajutor</h2>
+      <div className="box"><Link className="row" href="/invata">Învață cifrele<span>›</span></Link></div>
       <h2 id="contact">Contact</h2>
       <div className="box">
         <a className="row" href={`mailto:${EMAIL}`}><span>Email</span><b>{EMAIL}</b></a>

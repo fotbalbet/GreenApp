@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         <main>
           {children}
-          <footer>18+. Procentele sunt estimări, nu garanții. Scorurile live pot avea o mică întârziere. <Link href="/stiri">Știri</Link> · <Link href="/rezumat">Rezumat</Link> · <Link href="/istoric">Istoric</Link> · <Link href="/acuratete">Acuratețe</Link> · <Link href="/confidentialitate">Confidențialitate</Link> · <Link href="/setari#contact">Contact</Link></footer>
+          <footer>18+. Procentele sunt estimări, nu garanții. Scorurile live pot avea o mică întârziere. <Link href="/stiri">Știri</Link> · <Link href="/invata">Învață cifrele</Link> · <Link href="/rezumat">Rezumat</Link> · <Link href="/istoric">Istoric</Link> · <Link href="/acuratete">Acuratețe</Link> · <Link href="/confidentialitate">Confidențialitate</Link> · <Link href="/setari#contact">Contact</Link></footer>
         </main>
         <Nav />
       </body>

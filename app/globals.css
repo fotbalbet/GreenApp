@@ -218,3 +218,24 @@ body:has(.land) main{max-width:980px;padding:0 20px}
 .duel i{color:var(--mut);font-size:13px}
 .rules{padding:0 12px 8px}.rules p{margin:0 0 10px}
 .grp{display:flex;justify-content:space-between;align-items:center}.grp small{display:block;color:var(--mut)}
+
+/* învață cifrele */
+.lessons{display:grid;gap:8px;margin-top:14px}
+.lessons a{display:flex;gap:12px;background:var(--card);border-radius:12px;padding:14px}
+.lessons i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:var(--lift);color:var(--top)}
+.lessons .done i{background:var(--top);color:var(--on)}
+.lessons b{display:block;line-height:1.3}.lessons small{display:block;color:var(--mut);margin-top:3px}
+.lesson h1{font-size:28px;line-height:1.15;letter-spacing:-.01em;margin:10px 0 6px;text-wrap:balance}
+.lesson p{font-size:17px;line-height:1.55;margin:16px 0}
+.lesson .lead{color:var(--mut);margin-top:0}
+.lesson>.main{width:100%;margin-bottom:8px}
+.lesson u{color:var(--top)}
+.dots{display:grid;grid-template-columns:repeat(20,1fr);gap:5px;max-width:420px;margin:auto}
+.dots i{aspect-ratio:1;border-radius:50%;background:var(--lift)}
+.dots .yes{background:var(--top)}.dots .no{background:none;border:2px solid #5d6d64}
+.dots.big{grid-template-columns:repeat(10,1fr);gap:7px;width:100%}
+.line2{display:flex;justify-content:space-between;align-items:center}.line2 b{font-size:24px}
+.bars .bar-row:first-child{margin-top:0}
+.card input[type=range]{width:100%;height:32px}
+.ask{display:inline-grid;place-items:center;width:44px;height:44px;margin:-14px -8px -14px -4px;vertical-align:middle}
+.ask span{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--top);color:var(--top);font-size:13px;font-weight:700;line-height:1}

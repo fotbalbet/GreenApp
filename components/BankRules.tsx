@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { sb } from "@/lib/client";
+import Ask from "@/components/Ask";
 import { Help, pauseChanged } from "@/components/Pause";
 import { lei, limitNow, type Bank, type Rules } from "@/lib/bank";
 
@@ -34,7 +35,7 @@ export default function BankRules({ rules, bank, reload }: { rules: Rules | null
 
   return (
     <>
-      <h2>Regulile mele</h2>
+      <h2>Regulile mele <Ask to="protejeaza-banca" /></h2>
       <div className="card form">
         <b>Miza pe bilet</b>
         <div className="tabs" role="group" aria-label="Miza pe bilet">
