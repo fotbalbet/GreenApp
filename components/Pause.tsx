@@ -54,7 +54,7 @@ export default function PauseGate({ children, message }: { children: React.React
     <>
       <h1 className="title">Ești în pauză</h1>
       <p>Până pe <b>{new Date(until).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "long", year: "numeric" })}</b> am
-        ascuns biletele, miza, macheta și recomandările live, cu notificările lor. Statisticile, scorurile și chatul merg ca înainte.</p>
+        ascuns biletele, miza, macheta și recomandările live, cu notificările lor. Statisticile, scorurile, chatul și jocul fără bani merg ca înainte; jocul doar nu îți mai trimite notificări.</p>
       <p>Pauza nu se poate opri mai devreme. Dacă vrei să vorbești cu cineva:</p>
       <Help />
     </>

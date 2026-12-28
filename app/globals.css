@@ -187,3 +187,34 @@ body:has(.land) main{max-width:980px;padding:0 20px}
 .meter{height:10px;border-radius:5px;background:var(--lift);overflow:hidden}
 .meter i{display:block;height:100%;background:var(--top);border-radius:5px}
 .sim th,.sim td{width:auto!important;padding:9px 4px}
+
+/* jocul de pronosticuri */
+.days a{text-transform:none}.days a::first-letter{text-transform:uppercase}
+.game{background:var(--card);border-radius:12px;padding:12px;margin-top:10px}
+.game .top{display:flex;justify-content:space-between;gap:12px;color:var(--mut);margin-bottom:6px}
+.side{display:flex;align-items:center;gap:6px;min-height:50px}
+.side>span{flex:1;min-width:0;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.side>b{width:34px;text-align:center;font-size:24px;font-variant-numeric:tabular-nums}
+.side>button{flex:none;width:46px;height:44px;padding:0;font-size:22px;line-height:1;background:var(--lift);touch-action:manipulation}
+.side>button:disabled{opacity:.35}
+.state{display:block;text-align:right;color:var(--mut);margin-top:2px}
+.picks{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+.picks>div{display:flex;justify-content:space-between;padding:3px 0}
+.game em,.duel i{font-style:normal}
+.game em:not(.pct){color:var(--mut);font-weight:400}
+.game details>summary{padding:8px 0;color:var(--mut);justify-content:flex-start;gap:6px}
+.game details p{margin:4px 0 8px}
+.more-link{display:inline-block;color:var(--mut);font-size:13px;padding:8px 0 0}
+.player{display:flex;align-items:center;gap:10px;padding:5px 0}
+.player>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.player.line{padding:10px 12px;border-bottom:1px solid var(--line)}
+.player.line>i{width:24px;flex:none;text-align:center;font-style:normal;font-weight:700;color:var(--mut)}
+.player.line>span{font-weight:600}.player.line small{display:block;font-weight:400;color:var(--mut)}
+.player.line>b{font-size:22px}
+.player.me{background:#25e06b26;box-shadow:inset 4px 0 var(--top)}
+.duel{display:flex;align-items:center;justify-content:center;gap:22px;background:var(--card);border-radius:12px;padding:12px}
+.duel span{flex:1;text-align:center}.duel small{display:block;color:var(--mut)}
+.duel b{font-size:36px;line-height:1.1}.duel span:first-child b{color:var(--top)}
+.duel i{color:var(--mut);font-size:13px}
+.rules{padding:0 12px 8px}.rules p{margin:0 0 10px}
+.grp{display:flex;justify-content:space-between;align-items:center}.grp small{display:block;color:var(--mut)}

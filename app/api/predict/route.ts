@@ -1,5 +1,6 @@
 import { admin } from "@/lib/server";
 import { history } from "@/lib/db";
+import { fillGame } from "@/lib/game-server";
 import { train, predict } from "@/lib/calcul";
 
 export const dynamic = "force-dynamic";
@@ -24,5 +25,7 @@ export async function GET(req: Request) {
       done++;
     }));
   }
-  return Response.json({ done });
+  let game = 0;
+  try { game = await fillGame(); } catch (e) { console.error("meciurile jocului", e); }
+  return Response.json({ done, game });
 }

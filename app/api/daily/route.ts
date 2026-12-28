@@ -1,6 +1,7 @@
 import { admin, push, wants } from "@/lib/server";
 import { dayKey } from "@/lib/db";
 import { summary, tally } from "@/lib/summary";
+import { weekResult } from "@/lib/game-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -10,6 +11,7 @@ export async function GET(req: Request) {
   if (!secret || new URL(req.url).searchParams.get("key") !== secret)
     return Response.json({ error: "Acces interzis" }, { status: 401 });
   const db = admin();
+  try { await weekResult(); } catch (e) { console.error("săptămâna jocului", e); }
   const { data } = await db.from("fixtures").select("*").gt("kickoff", new Date().toISOString())
     .lt("kickoff", new Date(Date.now() + 864e5).toISOString()).limit(1000);
   const today = (data ?? []).filter((m) => dayKey(m.kickoff) === dayKey(Date.now()));

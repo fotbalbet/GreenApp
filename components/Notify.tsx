@@ -9,7 +9,7 @@ const GROUPS: { title: string; note?: string; items: [Key, string][] }[] = [
   { title: "Meciurile mele", note: "Meciurile de pe biletele tale și ale echipelor favorite (★).",
     items: [["match_start", "Start meci"], ["goal", "Gol"], ["half_time", "Pauză"], ["full_time", "Final"]] },
   { title: "Pronosticuri", items: [["macheta", "Macheta zilei, când se postează"], ["live", "Recomandări live"]] },
-  { title: "Altele", items: [["tickets", "Rezultatul biletelor mele"], ["daily", "Rezumatul de dimineață"], ["news", "Știri în cifre"]] },
+  { title: "Altele", items: [["tickets", "Rezultatul biletelor mele"], ["daily", "Rezumatul de dimineață"], ["news", "Știri în cifre"], ["game", "Jocul de pronosticuri"]] },
 ];
 
 async function call(method: string, body: unknown) {

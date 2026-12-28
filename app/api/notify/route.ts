@@ -1,6 +1,7 @@
 import { admin, push, wants } from "@/lib/server";
 import { api, stat } from "@/lib/api-football";
 import { result } from "@/lib/result";
+import { remindGame } from "@/lib/game-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -10,6 +11,7 @@ export async function GET(req: Request) {
   if (!secret || new URL(req.url).searchParams.get("key") !== secret)
     return Response.json({ error: "Acces interzis" }, { status: 401 });
   const db = admin();
+  try { await remindGame(); } catch (e) { console.error("amintire joc", e); }
   const { data, error } = await db.from("tickets").select("*, ticket_items(*, fixtures(*))")
     .eq("notified_result", false).order("created_at", { ascending: false }).limit(200);
   if (error) return Response.json({ error: error.message }, { status: 500 });

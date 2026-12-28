@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { sb } from "@/lib/client";
 import PauseGate from "@/components/Pause";
+import BetTabs from "@/components/BetTabs";
 import { checkStake, lei, loadBank } from "@/lib/bank";
 import { Pick, readDraft, saveDraft } from "@/components/AddPick";
 import { pickLabel as label } from "@/lib/calcul";
@@ -22,7 +23,7 @@ async function copy(lines: string[]) {
 }
 
 export default function Page() {
-  return <PauseGate message><Tickets /></PauseGate>;
+  return <PauseGate message><BetTabs /><Tickets /></PauseGate>;
 }
 
 function Tickets() {
@@ -125,7 +126,6 @@ function Tickets() {
         : <Link href="/login"><b>Intră în cont ca să îl salvezi</b></Link>)}
       {draft.length > 0 && <button onClick={() => copy(draft.map((x) => `${x.name}: ${label(x.pick)}`))}>📋 Copiază biletul</button>}
       <p>{msg}</p>
-      <p><Link href="/banca"><b>Banca mea și ROI</b></Link></p>
 
       <h2>Biletele mele {logged && <Link href="/login">(cont)</Link>}</h2>
       {!logged && <p><Link href="/login">Intră în cont</Link> ca să vezi biletele salvate.</p>}

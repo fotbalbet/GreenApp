@@ -1,14 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { readDraft } from "@/components/AddPick";
 import PauseGate from "@/components/Pause";
+import BetTabs from "@/components/BetTabs";
 import { sb } from "@/lib/client";
 
 const num = (s: string) => Number(s.replace(",", "."));
 
 export default function Page() {
-  return <PauseGate message><Bankroll /></PauseGate>;
+  return <PauseGate message><BetTabs /><Bankroll /></PauseGate>;
 }
 
 function Bankroll() {
@@ -35,7 +35,6 @@ function Bankroll() {
   return (
     <div className="form">
       <h2>Cât să pun?</h2>
-      <p><Link href="/banca"><b>Banca mea și regulile mele →</b></Link><br /><Link href="/simulator"><b>Simulator →</b></Link></p>
       <input inputMode="decimal" placeholder="Bankroll (lei)" value={bank}
         onChange={(e) => { setBank(e.target.value); try { localStorage.setItem("bank", e.target.value); } catch {} }} />
       <input inputMode="decimal" placeholder="Cota totală (ex: 3.00)" value={odds} onChange={(e) => setOdds(e.target.value)} />

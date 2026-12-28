@@ -4,6 +4,7 @@ import Link from "next/link";
 import { sb } from "@/lib/client";
 import BankRules from "@/components/BankRules";
 import PauseGate from "@/components/Pause";
+import BetTabs from "@/components/BetTabs";
 import { loadBank, lei, type Bank, type Rules } from "@/lib/bank";
 import { result, profit, itemResult, needsOdds } from "@/lib/result";
 
@@ -19,7 +20,7 @@ const roi = (list: any[]) => {
 };
 
 export default function Page() {
-  return <PauseGate message><Banca /></PauseGate>;
+  return <PauseGate message><BetTabs /><Banca /></PauseGate>;
 }
 
 function Banca() {
