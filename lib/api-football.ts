@@ -4,7 +4,7 @@ export const LEAGUES = [
   283, 284,                                           // România
   88, 94, 144, 179, 203, 197, 207, 218, 119, 103, 113, 106, 71, 253,
   2, 3, 848,                                          // cupe europene
-  43, 233,                                            // National League, Egipt
+  43, 50, 51, 233,                                    // National League + North + South, Egipt
 ];
 
 export async function api(path: string): Promise<any[]> {
