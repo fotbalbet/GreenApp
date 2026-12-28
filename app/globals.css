@@ -250,3 +250,12 @@ body:has(.land) main{max-width:980px;padding:0 20px}
 .cmp i{display:block;height:8px;margin:7px 0 6px;border-radius:4px;background:var(--lift);overflow:hidden}
 .cmp em{display:block;height:100%;border-radius:4px;background:var(--top)}
 .cmp small{color:var(--mut)}
+
+/* istoricul biletelor pe zile */
+.day-group{margin:0}.day-group>.grp b{font-size:16px}.day-group>.grp>span:first-child b::first-letter{text-transform:uppercase}
+.day-group>.grp b{display:inline-block}.day-group>.grp>span:last-child{white-space:nowrap}
+.ticket{border-top:1px solid var(--line)}
+.ticket>summary{padding:12px 12px 12px 20px}.ticket>summary>span:first-child{flex:1;min-width:0}
+.ticket summary small{display:block;color:var(--mut)}.ticket .res{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.ticket[open]{background:#0f1612}.ticket[open]>summary{background:var(--lift)}
+.ticket .row{padding-left:20px}

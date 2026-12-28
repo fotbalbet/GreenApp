@@ -2,7 +2,7 @@ import { sb } from "@/lib/client";
 import { itemResult, profit, result } from "@/lib/result";
 
 export type Rules = { stake_pct: number; month_limit: number | null; next_limit: number | null; next_from: string | null; pause_until: string | null };
-export const TICKETS = "*, ticket_items(pick, probability, fixtures(status, kickoff, home_goals, away_goals, home_ht, away_ht, home_corners, away_corners, home_cards, away_cards, home_shots, away_shots, home_sot, away_sot))";
+export const TICKETS = "*, ticket_items(id, fixture_id, pick, probability, fixtures(home_name, away_name, status, kickoff, home_goals, away_goals, home_ht, away_ht, home_corners, away_corners, home_cards, away_cards, home_shots, away_shots, home_sot, away_sot))";
 export const lei = (x: number) => x.toFixed(2) + " lei";
 // add = bani puși, withdraw = retrași, set = sumă corectată, keep = „continui cu ce am” la început de lună
 export type Move = { id: number; kind: "add" | "withdraw" | "set" | "keep"; amount: number; created_at: string };

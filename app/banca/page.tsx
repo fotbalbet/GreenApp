@@ -5,10 +5,10 @@ import { sb } from "@/lib/client";
 import BankRules from "@/components/BankRules";
 import PauseGate from "@/components/Pause";
 import BetTabs from "@/components/BetTabs";
+import BankHistory from "@/components/BankHistory";
 import BankMoves from "@/components/BankMoves";
 import BankStats, { periodName } from "@/components/BankStats";
 import { loadBank, lei, month, type Bank, type Move, type Rules } from "@/lib/bank";
-import { result, needsOdds } from "@/lib/result";
 
 const num = (s: string) => Number(s.replace(",", "."));
 export default function Page() {
@@ -95,27 +95,7 @@ function Banca() {
       <p>{msg}</p>
 
       <h2>Istoric{pick && `, ${periodName(pick)}`}</h2>
-      {!shown.length && <span>Niciun bilet cu miză aici.</span>}
-      {shown.slice(0, 100).map((t) => (
-        <div className="box" key={t.id}>
-          {row(`${new Date(t.created_at).toLocaleDateString("ro-RO")} · cota ${t.odds} · ${t.stake} lei`,
-            { won: "✅", lost: "❌", void: "anulat", open: "⏳" }[result(t)])}
-          {result(t) === "open" && t.ticket_items.length > 1 && <div className="row">
-            <span>{needsOdds(t) ? <b>Un meci a fost anulat, restul au ieșit.</b> : <small>Meci anulat și bilet câștigat?</small>}</span>
-            <button onClick={() => newOdds(t)}>Pune cota nouă</button>
-          </div>}
-          <div className="row">
-            <select value={t.manual_result ?? ""} onChange={(e) =>
-              run(sb.from("tickets").update({ manual_result: e.target.value || null }).eq("id", t.id))}>
-              <option value="">Rezultat automat</option>
-              <option value="won">Câștigat</option>
-              <option value="lost">Pierdut</option>
-              <option value="void">Anulat</option>
-            </select>
-            <button onClick={() => confirm("Ștergi biletul?") && run(sb.from("tickets").delete().eq("id", t.id))}>Șterge</button>
-          </div>
-        </div>
-      ))}
+      <BankHistory key={pick} tickets={shown} run={run} newOdds={newOdds} />
     </div>
   );
 }
