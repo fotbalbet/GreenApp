@@ -15,7 +15,13 @@ export async function userId(req: Request) {
 export async function wants(pref: Pref): Promise<(user: string) => boolean> {
   const { data } = await admin().from("notify_prefs").select("*").limit(1000);
   const chosen = new Map((data ?? []).map((x) => [x.user_id as string, x[pref] as boolean]));
-  return (user) => chosen.get(user) ?? DEFAULTS[pref];
+  // cine e în pauză nu primește nimic legat de pariuri
+  const paused = new Set<string>();
+  if (["macheta", "live", "tickets"].includes(pref)) {
+    const r = await admin().from("bank_rules").select("user_id").gt("pause_until", new Date().toISOString()).limit(1000);
+    for (const x of r.data ?? []) paused.add(x.user_id);
+  }
+  return (user) => !paused.has(user) && (chosen.get(user) ?? DEFAULTS[pref]);
 }
 
 // to: un utilizator, null = toți abonații, sau o funcție care alege utilizatorii.

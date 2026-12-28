@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import PauseGate from "@/components/Pause";
 import Share from "@/components/Share";
 import { pickLabel } from "@/lib/calcul";
 import { dayKey, hour, TZ } from "@/lib/db";
@@ -63,7 +64,7 @@ export default async function Summary({ searchParams }: Props) {
       </div>
       <Section title="Top 15" list={top} empty="Nu au fost destule date în ziua asta."
         note={settled.length ? `după procente, ne așteptam la cam ${expected.toFixed(1)}` : undefined} />
-      <Section title="⭐ Macheta" list={macheta} empty="Nu a fost Machetă în ziua asta." />
+      <PauseGate><Section title="⭐ Macheta" list={macheta} empty="Nu a fost Machetă în ziua asta." /></PauseGate>
       <p><small className="hint">Top 15 = cele mai mari 15 procente ale zilei, așa cum erau înainte de meci. O zi spune puțin: contează cum
         arată multe la un loc. <Link href="/acuratete"><u>Vezi Acuratețea</u></Link></small></p>
       {t.done + k.done > 0 && <Share title={`GreenApp, ${long(day)}: ${[t.done && `Top 15 ${t.won} din ${t.done}`, k.done && `Macheta ${k.won} din ${k.done}`].filter(Boolean).join(", ")}`} />}

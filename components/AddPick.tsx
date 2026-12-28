@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import PauseGate from "@/components/Pause";
 
 export type Pick = { fixture_id: number; pick: string; probability: number; name: string; kickoff: string };
 export const readDraft = (): Pick[] => {
@@ -12,10 +13,10 @@ export const saveDraft = (d: Pick[]) => {
 export default function AddPick({ pick }: { pick: Pick }) {
   const [added, setAdded] = useState(false);
   return (
-    <button onClick={() => {
+    <PauseGate><button onClick={() => {
       // o singură selecție pe meci
       saveDraft([...readDraft().filter((x) => x.fixture_id !== pick.fixture_id), pick]);
       setAdded(true);
-    }}>{added ? "✓" : "+"}</button>
+    }}>{added ? "✓" : "+"}</button></PauseGate>
   );
 }

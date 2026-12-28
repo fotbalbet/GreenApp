@@ -1,18 +1,27 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { readDraft } from "@/components/AddPick";
+import PauseGate from "@/components/Pause";
+import { sb } from "@/lib/client";
 
 const num = (s: string) => Number(s.replace(",", "."));
 
-export default function Bankroll() {
+export default function Page() {
+  return <PauseGate message><Bankroll /></PauseGate>;
+}
+
+function Bankroll() {
   const [bank, setBank] = useState("");
   const [odds, setOdds] = useState("");
   const [probs, setProbs] = useState<string[]>(["", "", ""]);
+  const [rule, setRule] = useState(2);
 
   useEffect(() => {
     try { setBank(localStorage.getItem("bank") || ""); } catch {}
     const d = readDraft();
     if (d.length) setProbs(d.map((x) => String(x.probability)));
+    sb.from("bank_rules").select("stake_pct").maybeSingle().then(({ data }) => data && setRule(Number(data.stake_pct)));
   }, []);
 
   const b = num(bank), o = num(odds), ps = probs.map(num);
@@ -20,13 +29,13 @@ export default function Bankroll() {
   const chance = ps.reduce((s, p) => s * (p / 100), 1);
   const edge = chance * o - 1;
   // un sfert din formula Kelly, cu plafon: 2% până la 3 evenimente, 1% peste
-  const cap = probs.length <= 3 ? 0.02 : 0.01;
+  const cap = Math.min(probs.length <= 3 ? 0.02 : 0.01, rule / 100); // niciodată peste regula din Banca mea
   const share = ready && edge > 0 ? Math.min(edge / (o - 1) / 4, cap) : 0;
 
   return (
     <div className="form">
       <h2>Cât să pun?</h2>
-      <p><a href="/banca"><b>Banca mea și ROI →</b></a></p>
+      <p><Link href="/banca"><b>Banca mea și regulile mele →</b></Link><br /><Link href="/simulator"><b>Simulator →</b></Link></p>
       <input inputMode="decimal" placeholder="Bankroll (lei)" value={bank}
         onChange={(e) => { setBank(e.target.value); try { localStorage.setItem("bank", e.target.value); } catch {} }} />
       <input inputMode="decimal" placeholder="Cota totală (ex: 3.00)" value={odds} onChange={(e) => setOdds(e.target.value)} />

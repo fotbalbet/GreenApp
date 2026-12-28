@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import localFont from "next/font/local";
+import HeadLinks from "@/components/HeadLinks";
 import Icon from "@/components/Icon";
 import Mark from "@/components/Mark";
 import Nav from "@/components/Nav";
@@ -23,8 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <Link href="/" className="brand"><Mark />GreenApp</Link>
           <span className="links">
-            <Link href="/macheta">⭐ Macheta</Link>
-            <Link href="/live">🔴 Live</Link>
+            <HeadLinks />
             <Link href="/setari" aria-label="Setări" title="Setări" className="gear"><Icon name="gear" /></Link>
           </span>
         </header>

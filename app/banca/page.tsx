@@ -2,13 +2,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { sb } from "@/lib/client";
+import BankRules from "@/components/BankRules";
+import PauseGate from "@/components/Pause";
+import { loadBank, lei, type Bank, type Rules } from "@/lib/bank";
 import { result, profit, itemResult, needsOdds } from "@/lib/result";
 
 const kind = (p: string) => p.startsWith("corners") ? "Cornere" : p.includes("cards") ? "Cartonașe"
   : ["home", "draw", "away", "dc1x", "dcx2", "dc12", "dc1xo", "dcx2o"].includes(p) ? "1X2" : "Goluri";
 const KINDS = ["Goluri", "1X2", "Cornere", "Cartonașe"];
 const num = (s: string) => Number(s.replace(",", "."));
-const lei = (x: number) => x.toFixed(2) + " lei";
 const roi = (list: any[]) => {
   const done = list.filter((t) => ["won", "lost"].includes(result(t)));
   const staked = done.reduce((s, t) => s + Number(t.stake), 0);
@@ -16,9 +18,15 @@ const roi = (list: any[]) => {
   return { n: done.length, p, r: staked ? (p / staked) * 100 : 0 };
 };
 
-export default function Banca() {
+export default function Page() {
+  return <PauseGate message><Banca /></PauseGate>;
+}
+
+function Banca() {
   const [logged, setLogged] = useState<boolean | null>(null);
   const [start, setStart] = useState<number>(0);
+  const [rules, setRules] = useState<Rules | null>(null);
+  const [bank, setBank] = useState<Bank | null>(null);
   const [tickets, setTickets] = useState<any[]>([]);
   const [f, setF] = useState({ start: "", odds: "", stake: "", date: "" });
   const [msg, setMsg] = useState("");
@@ -27,16 +35,12 @@ export default function Banca() {
     const { data } = await sb.auth.getSession();
     setLogged(!!data.session);
     if (!data.session) return;
-    const b = await sb.from("bankrolls").select("start_amount").maybeSingle();
-    const t = await sb.from("tickets").select("*, ticket_items(pick, probability, fixtures(status, kickoff, home_goals, away_goals, home_ht, away_ht, home_corners, away_corners, home_cards, away_cards))")
-      .not("stake", "is", null).not("odds", "is", null).order("created_at", { ascending: false }).limit(1000);
-    if (b.error || t.error) return setMsg((b.error || t.error)!.message);
-    const s = Number(b.data?.start_amount ?? 0);
-    setStart(s);
-    setTickets(t.data ?? []);
-    const open = (t.data ?? []).filter((x) => result(x) === "open").reduce((a, x) => a + Number(x.stake), 0);
-    // calculatorul de miză preia suma disponibilă
-    try { localStorage.setItem("bank", (s + (t.data ?? []).reduce((a, x) => a + profit(x), 0) - open).toFixed(2)); } catch {}
+    try {
+      const d = await loadBank();
+      setStart(d.start); setTickets(d.tickets); setRules(d.rules); setBank(d.bank);
+      // calculatorul de miză preia suma disponibilă
+      try { localStorage.setItem("bank", d.bank.free.toFixed(2)); } catch {}
+    } catch (e: any) { setMsg(e.message); }
   }
   useEffect(() => { load(); }, []);
 
@@ -81,6 +85,9 @@ export default function Banca() {
         onChange={(e) => setF({ ...f, start: e.target.value })} />
       <button onClick={() => num(f.start) >= 0 && f.start && run(sb.from("bankrolls").upsert({ start_amount: num(f.start) }))}>
         Salvează banca de start</button>
+
+      {bank && <BankRules rules={rules} bank={bank} reload={load} />}
+      <Link href="/simulator" className="strip"><span><small>Simulator</small><b>Ce se poate întâmpla cu banca ta?</b></span></Link>
 
       <h2>ROI pe praguri de cotă</h2>
       <div className="box">

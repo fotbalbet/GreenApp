@@ -182,3 +182,8 @@ body:has(.land) main{max-width:980px;padding:0 20px}
 .score>b small{font-size:20px;color:var(--ink)}
 .score span{font-weight:600}
 .score span small{display:block;color:var(--mut);font-weight:400}
+
+/* reguli și simulator */
+.meter{height:10px;border-radius:5px;background:var(--lift);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--top);border-radius:5px}
+.sim th,.sim td{width:auto!important;padding:9px 4px}

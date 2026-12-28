@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { sb } from "@/lib/client";
+import PauseGate from "@/components/Pause";
+import { checkStake, lei, loadBank } from "@/lib/bank";
 import { Pick, readDraft, saveDraft } from "@/components/AddPick";
 import { pickLabel as label } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
@@ -19,7 +21,11 @@ async function copy(lines: string[]) {
   catch { alert("Nu am putut copia."); }
 }
 
-export default function Tickets() {
+export default function Page() {
+  return <PauseGate message><Tickets /></PauseGate>;
+}
+
+function Tickets() {
   const [draft, setDraft] = useState<Pick[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [logged, setLogged] = useState(false);
@@ -29,6 +35,7 @@ export default function Tickets() {
   const [date, setDate] = useState("");
   const [odds, setOdds] = useState("");
   const [stake, setStake] = useState("");
+  const [warn, setWarn] = useState<ReturnType<typeof checkStake>>(null);
 
   const set = (d: Pick[], isAuto = false) => { setDraft(d); setAuto(isAuto); saveDraft(d); };
 
@@ -62,11 +69,16 @@ export default function Tickets() {
     } catch { setMsg("Nu am putut genera biletul. Încearcă din nou."); }
   }
 
-  async function save() {
+  async function save(sure = false) {
     if (draft.some((x) => Date.parse(x.kickoff) <= Date.now()))
       return setMsg("Scoate meciurile care au început deja.");
     const o = Number(odds.replace(",", ".")), m = Number(stake.replace(",", "."));
     if ((odds || stake) && !(o > 1 && m > 0)) return setMsg("Completează corect și cota, și miza.");
+    setWarn(null); setMsg("");
+    if (m > 0) try {
+      const w = checkStake((await loadBank()).bank, m);
+      if (w && (w.block || !sure)) return setWarn(w);
+    } catch { return setMsg("Nu am putut verifica regulile tale. Încearcă din nou."); }
     const t = await sb.from("tickets").insert({ auto, odds: o || null, stake: m || null }).select().single();
     if (t.error) return setMsg(t.error.message);
     const r = await sb.from("ticket_items").insert(draft.map((x) => ({
@@ -102,8 +114,13 @@ export default function Tickets() {
       {draft.length > 0 && (logged
         ? <div className="form">
             <input inputMode="decimal" placeholder="Cota de la agenție" value={odds} onChange={(e) => setOdds(e.target.value)} />
-            <input inputMode="decimal" placeholder="Miza (lei)" value={stake} onChange={(e) => setStake(e.target.value)} />
-            <button onClick={save}>Salvează biletul</button>
+            <input inputMode="decimal" placeholder="Miza (lei)" value={stake} onChange={(e) => { setStake(e.target.value); setWarn(null); }} />
+            {warn ? <div className="card form" role="alert">
+              <span>{warn.text}</span>
+              {warn.suggest && <button className="main" onClick={() => { setStake(String(warn.suggest!.toFixed(2))); setWarn(null); }}>Pune {lei(warn.suggest)}</button>}
+              {!warn.block && <button onClick={() => save(true)}>Continuă cu {lei(Number(stake.replace(",", ".")))}</button>}
+              <button onClick={() => { setStake(""); setOdds(""); setWarn(null); }}>Renunță la miză</button>
+            </div> : <button onClick={() => save()}>Salvează biletul</button>}
           </div>
         : <Link href="/login"><b>Intră în cont ca să îl salvezi</b></Link>)}
       {draft.length > 0 && <button onClick={() => copy(draft.map((x) => `${x.name}: ${label(x.pick)}`))}>📋 Copiază biletul</button>}

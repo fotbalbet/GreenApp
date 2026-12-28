@@ -7,7 +7,7 @@ export default function Privacy() {
       <p>GreenApp este un site de statistici la fotbal. Nu primește pariuri și nu încasează bani.</p>
       <h2>Ce date păstrăm</h2>
       <p>Dacă îți faci cont: emailul, parola (păstrată criptat), porecla, poza de profil,
-        biletele salvate, favoritele, mesajele și pozele din chat. Porecla, poza de profil, mesajele și pozele din chat sunt vizibile public.</p>
+        biletele salvate, banca și regulile ei (miză, limită, pauză), favoritele, mesajele și pozele din chat. Porecla, poza de profil, mesajele și pozele din chat sunt vizibile public.</p>
       <p>Dacă activezi notificările: ce ai ales să primești și adresa tehnică prin care browserul le livrează. Le poți opri oricând din Setări.</p>
       <p>Pe telefonul tău se salvează sesiunea de conectare și biletul în lucru.</p>
       <h2>De ce le păstrăm</h2>
