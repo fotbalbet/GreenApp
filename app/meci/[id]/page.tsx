@@ -10,7 +10,7 @@ import BestPick from "@/components/BestPick";
 import AddPick from "@/components/AddPick";
 import Why from "@/components/Why";
 import Ask from "@/components/Ask";
-import { train, predict, totals, teamCards, LABELS } from "@/lib/calcul";
+import { train, predict, totals, teamCards, shotLines, LABELS } from "@/lib/calcul";
 
 export const dynamic = "force-dynamic";
 
@@ -32,11 +32,14 @@ export default async function Match({ params }: { params: Promise<{ id: string }
     ["Cartonașe", totals(past, m.home_id, m.away_id, "cards", [3.5, 4.5, 5.5])],
     ["Cartonașe gazde", teamCards(past, m.home_id, m.away_id, "home", [1.5])],
     ["Cartonașe oaspeți", teamCards(past, m.away_id, m.home_id, "away", [1.5])],
-    ["Șuturi", totals(past, m.home_id, m.away_id, "shots", [21.5, 24.5])],
   ] as const;
   const codes: Record<string, string> = {
     "Cornere": "corners", "Cartonașe": "cards", "Cartonașe gazde": "hcards", "Cartonașe oaspeți": "acards" };
-  // toate pronosticurile posibile, cel mai mare procent primul
+  const shots = ([["shots", "Șuturi"], ["sot", "Șuturi pe poartă"]] as const).map(([kind, title]) => {
+    const x = shotLines(past, m.home_id, m.away_id, kind);
+    return { kind, title, groups: x && ([["", "Total", x.total], ["h", m.home_name, x.home], ["a", m.away_name, x.away]] as const) };
+  });
+  // toate pronosticurile posibile, cel mai mare procent primul (fără șuturi: pragurile lor mici ar fi mereu primele)
   const best = [
     ...(p && !p.lowData ? Object.keys(LABELS).map((k) => ({ pick: k, p: p[k as keyof typeof LABELS] })) : []),
     ...extra.flatMap(([title, lines]) => codes[title] && lines
@@ -63,7 +66,8 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       <Why first={best?.pick} home={m.home_name} away={m.away_name}
         goals={p && { p, muH: model.muH, muA: model.muA, attH: model.att[m.home_id], defH: model.def[m.home_id],
           attA: model.att[m.away_id], defA: model.def[m.away_id], n: Math.min(model.games[m.home_id], model.games[m.away_id]) }}
-        lines={Object.fromEntries(extra.flatMap(([title, l]) => codes[title] && l ? l.map((x) => [`${codes[title]}_${x.line}`, x]) : []))} />
+        lines={Object.fromEntries([...extra.flatMap(([title, l]) => l ? l.map((x) => [`${codes[title]}_${x.line}`, x]) : []),
+          ...shots.flatMap((s) => s.groups ? s.groups.flatMap(([side, , l]) => l.map((x) => [`${side}${s.kind}_${x.line}`, x])) : [])])} />
 
       <h2>Goluri și rezultat{p?.lowData ? " (puține date, orientativ)" : ""} <Ask to="ce-inseamna-70" /></h2>
       <div className="box">
@@ -86,7 +90,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
               <div className="row" key={x.line}>
                 <span className="teams">Peste {x.line}</span>
                 <b>{x.p}%</b>
-                {m.status === "NS" && title !== "Șuturi" && <AddPick pick={{ fixture_id: m.id,
+                {m.status === "NS" && <AddPick pick={{ fixture_id: m.id,
                   pick: `${codes[title]}_${x.line}`, probability: x.p,
                   name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
               </div>
@@ -94,6 +98,27 @@ export default async function Match({ params }: { params: Promise<{ id: string }
                    : <Row a="Date insuficiente momentan" b="" />}
           </div>
         </section>
+      ))}
+
+      {shots.map(({ kind, title, groups }) => (
+        <details className="fold" key={kind}>
+          <summary><span><b>{title}</b><small>{groups ? `Ne așteptăm la cam ${groups[0][2][0].avg.toFixed(1)} în total` : "Date insuficiente momentan"}</small></span></summary>
+          {groups?.map(([side, name, lines]) => (
+            <section key={side}>
+              <h3>{name}{side && `, cam ${lines[0].avg.toFixed(1)}`}</h3>
+              {lines.map((x) => (
+                <div className="row" key={x.line}>
+                  <span className="teams">Peste {x.line}</span>
+                  <b>{x.p}%</b>
+                  {m.status === "NS" && <AddPick pick={{ fixture_id: m.id, pick: `${side}${kind}_${x.line}`, probability: x.p,
+                    name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
+                </div>
+              ))}
+            </section>
+          ))}
+          {groups && <small className="hint" style={{ padding: "0 12px 12px" }}>{kind === "sot" && "Procente noi, încă le verificăm pe meciuri reale. "}Agențiile pot număra
+            șuturile puțin diferit.</small>}
+        </details>
       ))}
 
       <MatchExtra m={m} />

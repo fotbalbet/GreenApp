@@ -22,8 +22,9 @@ export function itemResult(i: any): boolean | null {
   if (isVoid(f) || f.home_goals == null) return null;
   const [kind, line] = i.pick.split("_");
   if (!line) return WIN[i.pick]?.(f.home_goals, f.away_goals) ?? null;
-  if (kind === "hcards" || kind === "acards") {
-    const v = f[kind === "hcards" ? "home_cards" : "away_cards"];
+  const one = /^([ha])(cards|shots|sot)$/.exec(kind); // o singură echipă
+  if (one) {
+    const v = f[(one[1] === "h" ? "home_" : "away_") + one[2]];
     return v == null ? null : v > Number(line);
   }
   if (f["home_" + kind] == null || f["away_" + kind] == null) return null;

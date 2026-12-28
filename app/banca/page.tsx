@@ -8,9 +8,9 @@ import BetTabs from "@/components/BetTabs";
 import { loadBank, lei, type Bank, type Rules } from "@/lib/bank";
 import { result, profit, itemResult, needsOdds } from "@/lib/result";
 
-const kind = (p: string) => p.startsWith("corners") ? "Cornere" : p.includes("cards") ? "Cartonașe"
+const kind = (p: string) => p.startsWith("corners") ? "Cornere" : p.includes("cards") ? "Cartonașe" : /shots|sot/.test(p) ? "Șuturi"
   : ["home", "draw", "away", "dc1x", "dcx2", "dc12", "dc1xo", "dcx2o"].includes(p) ? "1X2" : "Goluri";
-const KINDS = ["Goluri", "1X2", "Cornere", "Cartonașe"];
+const KINDS = ["Goluri", "1X2", "Cornere", "Cartonașe", "Șuturi"];
 const num = (s: string) => Number(s.replace(",", "."));
 const roi = (list: any[]) => {
   const done = list.filter((t) => ["won", "lost"].includes(result(t)));

@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { api, stat, LEAGUES } from "@/lib/api-football";
+import { api, statsRow, LEAGUES } from "@/lib/api-football";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -17,6 +17,7 @@ export async function GET(req: Request) {
     if (r.error) throw new Error(r.error.message);
   };
   const failed: string[] = [];
+  const started = Date.now();
   let matches = 0, stats = 0;
 
   try {
@@ -52,30 +53,31 @@ export async function GET(req: Request) {
       }
     }
 
-    // Cornere, cartonașe, șuturi: câte 100 de meciuri la fiecare rulare
+    // Cornere, cartonașe, șuturi: până la 1000 de meciuri la o rulare, câte 20 într-o singură cerere
     const { data: pending, error } = await db.from("fixtures")
-      .select("id, home_id, kickoff")
-      .in("status", ["FT", "AET", "PEN"]).eq("stats_synced", false)
+      .select("id, home_id, away_id, kickoff, stats_synced")
+      .in("status", ["FT", "AET", "PEN"]).eq("sot_synced", false)
       .not("league_id", "in", "(43,50,51)") // National League nu are statistici
-      .order("kickoff", { ascending: false }).limit(100);
+      .order("kickoff", { ascending: false }).limit(1000);
     check({ error });
+    let single = 0;
 
-    for (const f of pending ?? []) {
-      const res = await api(`/fixtures/statistics?fixture=${f.id}`);
-      const home = res.find((t) => t.team.id === f.home_id);
-      const away = res.find((t) => t.team.id !== f.home_id);
-      if (home && away) {
-        const cards = (t: any) => stat(t, "Yellow Cards") + stat(t, "Red Cards");
-        check(await db.from("fixtures").update({
-          home_corners: stat(home, "Corner Kicks"), away_corners: stat(away, "Corner Kicks"),
-          home_cards: cards(home), away_cards: cards(away),
-          home_shots: stat(home, "Total Shots"), away_shots: stat(away, "Total Shots"),
-          stats_synced: true,
-        }).eq("id", f.id));
-        stats++;
-      } else if (Date.now() - Date.parse(f.kickoff) > 3 * 864e5) {
-        check(await db.from("fixtures").update({ stats_synced: true }).eq("id", f.id));
-      }
+    for (let n = 0; n < (pending ?? []).length && Date.now() - started < 200000; n += 20) {
+      const part = pending!.slice(n, n + 20);
+      const list = await api(`/fixtures?ids=${part.map((f) => f.id).join("-")}`);
+      await Promise.all(part.map(async (f) => {
+        let row = statsRow(list.find((x) => x.fixture.id === f.id) ?? {});
+        if (!row) {
+          if (Date.now() - Date.parse(f.kickoff) < 3 * 864e5) return; // pot apărea mai târziu
+          // meci vechi fără statistici: mai întrebăm o dată separat, apoi renunțăm
+          if (!f.stats_synced) {
+            if (++single > 100) return;
+            row = statsRow({ teams: { home: { id: f.home_id }, away: { id: f.away_id } }, statistics: await api(`/fixtures/statistics?fixture=${f.id}`) });
+          }
+        }
+        check(await db.from("fixtures").update(row ?? { stats_synced: true, sot_synced: true }).eq("id", f.id));
+        if (row) stats++;
+      }));
     }
     return Response.json({ matches, stats, failed });
   } catch (e) {

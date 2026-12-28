@@ -22,3 +22,21 @@ export async function api(path: string): Promise<any[]> {
 export function stat(team: any, type: string): number {
   return Number(team.statistics.find((s: any) => s.type === type)?.value ?? 0);
 }
+
+// statisticile unui meci venit de la /fixtures?ids=...; null = API-ul nu le are
+export function statsRow(f: any): Record<string, number | boolean | null> | null {
+  const home = f.statistics?.find((t: any) => t.team.id === f.teams.home.id);
+  const away = f.statistics?.find((t: any) => t.team.id === f.teams.away.id);
+  if (!home?.statistics?.length || !away?.statistics?.length) return null;
+  const cards = (t: any) => stat(t, "Yellow Cards") + stat(t, "Red Cards");
+  // 0-0 la șuturi înseamnă că lipsesc datele, nu că nu s-a tras deloc
+  const shots = [stat(home, "Total Shots"), stat(away, "Total Shots")], has = shots[0] + shots[1] > 0;
+  const known = [home, away].some((t) => t.statistics.some((x: any) => x.type === "Shots on Goal" && x.value !== null));
+  return {
+    home_corners: stat(home, "Corner Kicks"), away_corners: stat(away, "Corner Kicks"),
+    home_cards: cards(home), away_cards: cards(away),
+    home_shots: has ? shots[0] : null, away_shots: has ? shots[1] : null,
+    home_sot: has && known ? stat(home, "Shots on Goal") : null, away_sot: has && known ? stat(away, "Shots on Goal") : null,
+    stats_synced: true, sot_synced: true,
+  };
+}

@@ -239,3 +239,7 @@ body:has(.land) main{max-width:980px;padding:0 20px}
 .card input[type=range]{width:100%;height:32px}
 .ask{display:inline-grid;place-items:center;width:44px;height:44px;margin:-14px -8px -14px -4px;vertical-align:middle}
 .ask span{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--top);color:var(--top);font-size:13px;font-weight:700;line-height:1}
+
+/* șuturi */
+.shots.table th,.shots.table td{width:32%;padding:9px 4px}.shots.table .team{padding-left:12px}
+.shots.table .team{width:36%}.shots.table tr:first-child th{border-top:0}

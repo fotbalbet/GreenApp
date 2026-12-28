@@ -1,4 +1,6 @@
-const HALF_LIFE = 180, SHRINK = 5;
+// SHRINK = cât de mult apropiem echipele de media ligii. 18 a ieșit cel mai bine pe 40 de săptămâni de meciuri reale
+// (cu 5, procentele mari erau prea optimiste)
+const HALF_LIFE = 180, SHRINK = 18;
 
 export function poisson(l: number, max: number) {
   const p = [Math.exp(-l)];
@@ -79,13 +81,15 @@ export function pickLabel(k: string): string {
   const [kind, line] = k.split("_");
   if (!line) return LABELS[k as keyof typeof LABELS] ?? k;
   const what: Record<string, string> = {
-    goals: "goluri", ht: "goluri în prima repriză", corners: "cornere", cards: "cartonașe", hcards: "cartonașe gazde", acards: "cartonașe oaspeți" };
+    goals: "goluri", ht: "goluri în prima repriză", corners: "cornere", cards: "cartonașe", hcards: "cartonașe gazde", acards: "cartonașe oaspeți",
+    shots: "șuturi", hshots: "șuturi gazde", ashots: "șuturi oaspeți",
+    sot: "șuturi pe poartă", hsot: "șuturi pe poartă gazde", asot: "șuturi pe poartă oaspeți" };
   return `Peste ${line} ${what[kind]}`;
 }
 
 // Mediile pe 15 meciuri exagerează extremele, așa că procentul e apropiat de cel al ligii.
 // Cât contează echipele (restul e media ligii), ales pe meciuri reale din aug.–oct. 2026.
-const TRUST = { corners: 0.4, cards: 0.3, shots: 0.8, team: 0.45 };
+const TRUST = { corners: 0.4, cards: 0.3, team: 0.45 };
 // Pentru o linie: p = procentul final, own = doar după echipe, league = cât de des iese în ligă, avg = media așteptată
 function adjust(avg: number, poi: number[], values: number[], line: number, trust: number) {
   const p = 1 - poi.slice(0, Math.floor(line) + 1).reduce((s, x) => s + x, 0);
@@ -109,8 +113,8 @@ export function teamCards(list: any[], team: number, opp: number, side: "home" |
   return lines.map((line) => adjust(l, p, league, line, TRUST.team));
 }
 
-// Cornere, cartonașe, șuturi: media dintre ce face o echipă și ce primește adversara
-export function totals(list: any[], home: number, away: number, kind: "corners" | "cards" | "shots", lines: number[]) {
+// Cornere, cartonașe: media dintre ce face o echipă și ce primește adversara
+export function totals(list: any[], home: number, away: number, kind: "corners" | "cards", lines: number[]) {
   const avg = (team: number, own: boolean) => {
     const v = list
       .filter((m) => (m.home_id === team || m.away_id === team) && m["home_" + kind] !== null)
@@ -127,10 +131,49 @@ export function totals(list: any[], home: number, away: number, kind: "corners" 
   return lines.map((line) => adjust(l, p, league, line, TRUST[kind]));
 }
 
+// Șuturi și șuturi pe poartă: total și pe fiecare echipă
+export const SHOT_LINES = {
+  shots: { total: [19.5, 21.5, 23.5, 25.5, 27.5, 29.5], team: [7.5, 9.5, 11.5, 13.5, 15.5, 17.5] },
+  sot: { total: [5.5, 6.5, 7.5, 8.5, 9.5, 10.5], team: [1.5, 2.5, 3.5, 4.5, 5.5, 6.5] },
+} as const;
+// Cât de mult variază de la meci la meci față de Poisson. Cifrele la șuturi sunt alese pe 6.000 de meciuri reale.
+const SPREAD = { shots: { total: 1.3, team: 1.6 }, sot: { total: 1.1, team: 1.25 } };
+const TEAM_PULL = 10; // cu câte meciuri „de ligă” amestecăm media echipei
+
+// distribuția binomială negativă cu media mu și varianța spread * mu
+function spreadDist(mu: number, spread: number, max: number) {
+  const r = mu / (spread - 1), p = [Math.exp(-r * Math.log(spread))];
+  for (let k = 1; k <= max; k++) p.push(p[k - 1] * ((k - 1 + r) / k) * (1 - 1 / spread));
+  return p;
+}
+export function shotLines(all: any[], home: number, away: number, kind: "shots" | "sot") {
+  const list = all.filter((m) => m["home_" + kind] != null && m["away_" + kind] != null && m.home_shots + m.away_shots > 0);
+  if (list.length < 40) return null;
+  const H = list.map((m) => m["home_" + kind] as number), A = list.map((m) => m["away_" + kind] as number);
+  const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length, mh = mean(H), ma = mean(A);
+  // de câte ori mai mult decât media ligii trage echipa (own) sau adversarii ei, ținând cont de acasă/deplasare
+  const rate = (team: number, own: boolean) => {
+    const v = list.filter((m) => m.home_id === team || m.away_id === team).slice(0, 15);
+    if (v.length < 5) return null;
+    let got = 0, exp = 0;
+    for (const m of v) { const h = (m.home_id === team) === own; got += m[(h ? "home_" : "away_") + kind]; exp += h ? mh : ma; }
+    return { raw: got / exp, used: (v.length * (got / exp) + TEAM_PULL) / (v.length + TEAM_PULL) };
+  };
+  const a = rate(home, true), b = rate(away, false), c = rate(away, true), d = rate(home, false);
+  if (!a || !b || !c || !d) return null;
+  const over = (mu: number, spread: number, line: number) => mu <= 0 ? 0 : 1 - spreadDist(mu, spread, Math.floor(line)).reduce((s, x) => s + x, 0);
+  const make = (used: number, raw: number, mean: number, who: "total" | "team") => SHOT_LINES[kind][who].map((line) => ({
+    line, p: pct(over(used, SPREAD[kind][who], line)), own: pct(over(raw, SPREAD[kind][who], line)),
+    league: pct(over(mean, SPREAD[kind][who], line)), avg: used, mean }));
+  const h = mh * a.used * b.used, w = ma * c.used * d.used, h0 = mh * a.raw * b.raw, w0 = ma * c.raw * d.raw;
+  return { total: make(h + w, h0 + w0, mh + ma, "total"), home: make(h, h0, mh, "team"), away: make(w, w0, ma, "team") };
+}
+
 // pronosticurile care se pot alege din listă (rezultatul vine automat)
 const lines = (k: string, list: number[]) => list.map((l) => `${k}_${l}`);
 export const CODES: string[] = [
   ...lines("ht", [0.5, 1.5]), ...lines("goals", [0.5, 1.5, 2.5, 3.5, 4.5]), ...Object.keys(LABELS),
   ...lines("corners", [7.5, 8.5, 9.5, 10.5, 11.5, 12.5]), ...lines("cards", [2.5, 3.5, 4.5, 5.5, 6.5]),
   "hcards_1.5", "acards_1.5",
+  ...(["shots", "sot"] as const).flatMap((k) => [...lines(k, [...SHOT_LINES[k].total]), ...lines("h" + k, [...SHOT_LINES[k].team]), ...lines("a" + k, [...SHOT_LINES[k].team])]),
 ];

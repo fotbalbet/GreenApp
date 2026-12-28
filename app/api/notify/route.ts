@@ -1,5 +1,5 @@
 import { admin, push, wants } from "@/lib/server";
-import { api, stat } from "@/lib/api-football";
+import { api, statsRow } from "@/lib/api-football";
 import { result } from "@/lib/result";
 import { remindGame } from "@/lib/game-server";
 
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   // 1. rezultate proaspete doar pentru meciurile de pe bilete
   const due = [...new Set(items.filter((i) => {
     const f = i.fixtures, age = now - Date.parse(f.kickoff);
-    const missing = f.home_goals === null || (i.pick.includes("_") && f.home_corners === null);
+    const missing = f.home_goals === null || (i.pick.includes("_") && (f.home_corners === null || (i.pick.includes("sot") && !f.sot_synced)));
     return missing && age > 105 * 6e4 && age < 2 * 864e5;
   }).map((i) => i.fixture_id))].slice(0, 100);
   for (let n = 0; n < due.length; n += 20) {
@@ -32,16 +32,7 @@ export async function GET(req: Request) {
         status: f.fixture.status.short,
         home_goals: f.score.fulltime.home, away_goals: f.score.fulltime.away,
       };
-      const home = f.statistics?.find((s: any) => s.team.id === f.teams.home.id);
-      const away = f.statistics?.find((s: any) => s.team.id === f.teams.away.id);
-      if (home && away) {
-        for (const [side, t] of [["home", home], ["away", away]] as const) {
-          row[side + "_corners"] = stat(t, "Corner Kicks");
-          row[side + "_cards"] = stat(t, "Yellow Cards") + stat(t, "Red Cards");
-          row[side + "_shots"] = stat(t, "Total Shots");
-        }
-        row.stats_synced = true;
-      }
+      Object.assign(row, statsRow(f) ?? {});
       await db.from("fixtures").update(row).eq("id", f.fixture.id);
       for (const i of items) if (i.fixture_id === f.fixture.id) Object.assign(i.fixtures, row);
     }

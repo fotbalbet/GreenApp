@@ -82,7 +82,7 @@ export const TEXT: Record<Slug, { body: React.ReactNode; short: string }> = {
         <tbody>{[["50–60%", "54.9%", "56.5%"], ["60–70%", "65.0%", "65.2%"], ["70–80%", "75.1%", "75.6%"], ["80% și peste", "85.2%", "82.8%"]].map((r) =>
           <tr key={r[0]}><td style={{ textAlign: "left" }}>{r[0]}</td><td>{r[1]}</td><td><b className="pct">{r[2]}</b></td></tr>)}</tbody></table></div>
       <small className="hint">Test pe ultimele 8 săptămâni, la 28 decembrie 2026. Pagina Acuratețe se recalculează zilnic.</small>
-      <p>Vezi ultimul rând? Peste 80% am fost puțin prea optimiști. Îl arătăm, fiindcă tocmai de asta există pagina.</p>
+      <p>Vezi ultimul rând? Peste 80% am fost puțin prea optimiști. Tocmai de asta există pagina: am văzut și am făcut calculul mai prudent.</p>
       <p>Uită-te și la numărul de pronosticuri. Din 15 meciuri de 65% pot ieși 6 sau 13 doar din noroc. O zi bună nu dovedește nimic, nici una proastă.</p>
     </>,
     short: "Cere oricui dă pronosticuri două lucruri: câte a dat în total și câte au ieșit. Nu doar biletele câștigate.",

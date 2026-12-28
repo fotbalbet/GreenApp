@@ -1,7 +1,7 @@
 import Ask from "@/components/Ask";
 import { WIN } from "@/lib/result";
 import { db, history } from "@/lib/db";
-import { train, predict, totals, teamCards, pickLabel, LABELS } from "@/lib/calcul";
+import { train, predict, totals, teamCards, shotLines, pickLabel, LABELS } from "@/lib/calcul";
 
 export const revalidate = 86400; // recalculat o dată pe zi
 export const maxDuration = 300;
@@ -35,6 +35,13 @@ export default async function Accuracy() {
           if (m["home_" + kind] === null) continue;
           for (const x of totals(prior, m.home_id, m.away_id, kind, [...lines]) ?? [])
             extra.push({ k: `${kind}_${x.line}`, p: x.p, ok: m["home_" + kind] + m["away_" + kind] > x.line });
+        }
+        for (const kind of ["shots", "sot"] as const) {
+          if (m["home_" + kind] == null || m.home_shots + m.away_shots === 0) continue;
+          const x = shotLines(prior, m.home_id, m.away_id, kind);
+          for (const [side, v] of [["", "total"], ["h", "home"], ["a", "away"]] as const)
+            for (const l of x?.[v] ?? []) extra.push({ k: `${side}${kind}_${l.line}`, p: l.p,
+              ok: (v === "total" ? m["home_" + kind] + m["away_" + kind] : m[`${v}_${kind}`]) > l.line });
         }
         const p = predict(model, m.home_id, m.away_id);
         if (!p || p.lowData) continue;
@@ -73,6 +80,10 @@ export default async function Accuracy() {
       {table("Cornere și cartonașe",
         ["corners_7.5", "corners_8.5", "corners_9.5", "corners_10.5", "cards_3.5", "cards_4.5", "cards_5.5", "hcards_1.5", "acards_1.5"]
           .map((k) => [pickLabel(k), extra.filter((r) => r.k === k)]))}
+      {table("Șuturi și șuturi pe poartă",
+        ["shots_21.5", "shots_25.5", "shots_29.5", "hshots_11.5", "hshots_15.5", "ashots_9.5", "ashots_13.5",
+          "sot_7.5", "sot_9.5", "hsot_3.5", "hsot_5.5", "asot_2.5", "asot_4.5"]
+          .map((k) => [pickLabel(k), extra.filter((r) => r.k === k)] as [string, typeof extra]).filter(([, g]) => g.length))}
     </>
   );
 }

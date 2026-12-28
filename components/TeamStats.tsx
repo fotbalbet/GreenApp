@@ -17,6 +17,13 @@ export default async function TeamStats({ m, past }: { m: any; past: any[] }) {
     return `${(sum[0] / l.length).toFixed(2)} / ${(sum[1] / l.length).toFixed(2)}`;
   };
 
+  const shots = (list: any[], id: number, kind: "shots" | "sot") => {
+    const l = list.filter((x) => x["home_" + kind] != null && x.home_shots + x.away_shots > 0).slice(0, 15);
+    if (!l.length) return "–";
+    const mean = (own: boolean) => (l.reduce((s, x) => s + x[((x.home_id === id) === own ? "home_" : "away_") + kind], 0) / l.length).toFixed(1);
+    return `${mean(true)} / ${mean(false)}`;
+  };
+
   // meciuri directe, din toate competițiile
   const { data: h2h } = await db().from("fixtures").select("*")
     .or(`and(home_id.eq.${m.home_id},away_id.eq.${m.away_id}),and(home_id.eq.${m.away_id},away_id.eq.${m.home_id})`)
@@ -51,6 +58,19 @@ export default async function TeamStats({ m, past }: { m: any; past: any[] }) {
           <div className="row"><span>Deplasare</span><b>{averages(past.filter((x) => x.away_id === id), id)}</b></div>
         </div>
       ))}
+
+      <h2>Șuturi pe meci (ale ei / ale adversarilor)</h2>
+      {teams.map(([id, name]) => (
+        <div className="box" key={id} style={{ marginBottom: 8 }}>
+          <table className="table shots">
+            <thead><tr><th className="team">{name}</th><th>Șuturi</th><th>Pe poartă</th></tr></thead>
+            <tbody>{([["Total", games(id)], ["Acasă", past.filter((x) => x.home_id === id)], ["Deplasare", past.filter((x) => x.away_id === id)]] as const).map(([label, list]) => (
+              <tr key={label}><td className="team">{label}</td><td>{shots(list, id, "shots")}</td><td>{shots(list, id, "sot")}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ))}
+      <small className="hint">Medii pe ultimele 15 meciuri cu date.</small>
 
       <h2>Meciuri directe</h2>
       <div className="box">

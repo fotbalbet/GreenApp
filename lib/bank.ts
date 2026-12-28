@@ -2,7 +2,7 @@ import { sb } from "@/lib/client";
 import { profit, result } from "@/lib/result";
 
 export type Rules = { stake_pct: number; month_limit: number | null; next_limit: number | null; next_from: string | null; pause_until: string | null };
-export const TICKETS = "*, ticket_items(pick, probability, fixtures(status, kickoff, home_goals, away_goals, home_ht, away_ht, home_corners, away_corners, home_cards, away_cards))";
+export const TICKETS = "*, ticket_items(pick, probability, fixtures(status, kickoff, home_goals, away_goals, home_ht, away_ht, home_corners, away_corners, home_cards, away_cards, home_shots, away_shots, home_sot, away_sot))";
 export const lei = (x: number) => x.toFixed(2) + " lei";
 const month = (d: string | number) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Europe/Bucharest" }).slice(0, 7);
 

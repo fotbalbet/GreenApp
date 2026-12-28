@@ -5,7 +5,7 @@ import { LABELS, pickLabel, poisson, type predict } from "@/lib/calcul";
 
 type Goals = { p: NonNullable<ReturnType<typeof predict>>; muH: number; muA: number;
   attH: number; defH: number; attA: number; defA: number; n: number };
-type Line = { line: number; p: number; own: number; league: number; avg: number };
+type Line = { line: number; p: number; own: number; league: number; avg: number; mean?: number };
 type Key = keyof typeof LABELS;
 
 const nr = (x: number, d = 1) => x.toFixed(d);
@@ -64,12 +64,14 @@ export default function Why({ first, home, away, goals, lines }:
     );
   }
   function lineSteps(l: Line) {
-    const corners = pick.startsWith("corners"), team = pick.startsWith("hcards") ? home : pick.startsWith("acards") ? away : null;
+    const what = pick.includes("sot") ? "șuturi pe poartă" : pick.includes("shots") ? "șuturi" : pick.startsWith("corners") ? "cornere" : "cartonașe";
+    const team = /^h(cards|shots|sot)/.test(pick) ? home : /^a(cards|shots|sot)/.test(pick) ? away : null;
     return (
       <>
-        <li><b>Ce spun echipele.</b> După ultimele lor meciuri (cel mult 15 fiecare), ne așteptăm în medie la {nr(l.avg)} {corners ? "cornere" : "cartonașe"}
+        <li><b>Ce spun echipele.</b> După ultimele lor meciuri (cel mult 15 fiecare), ne așteptăm în medie la {nr(l.avg)} {what}
           {team ? ` pentru ${team}` : " în total"}.</li>
-        <li><b>Ce spune liga.</b> Pragul de {nr(l.line)} e depășit în {nr(l.league)}% din meciurile din această competiție.</li>
+        <li><b>Ce spune liga.</b> {l.mean !== undefined ? <>Media în această competiție e de {nr(l.mean)}{team && (team === home ? " la gazde" : " la oaspeți")}, deci două echipe obișnuite ar trece de {nr(l.line)} cam în {nr(l.league)}% din meciuri.</>
+          : <>Pragul de {nr(l.line)} e depășit în {nr(l.league)}% din meciurile din această competiție.</>}</li>
         <li><b>Cum iese procentul.</b> 15 meciuri pot păcăli, așa că apropiem cifra echipelor de cea a ligii:
           <Bar name="Doar echipele" v={l.own} on={false} /><Bar name="Doar liga" v={l.league} on={false} /><Bar name="Procentul nostru" v={l.p} on />
         </li>
