@@ -175,3 +175,10 @@ body:has(.land) main{max-width:980px;padding:0 20px}
 .bar-row b{text-align:right;font-variant-numeric:tabular-nums}
 .bar-row.on{color:var(--ink)}.bar-row.on em{background:var(--top)}
 .means{background:#25e06b22;border-radius:8px;padding:10px 12px}
+
+/* rezumatul zilei */
+.score{display:flex;align-items:center;gap:14px;padding:14px 12px;border-bottom:1px solid var(--line)}
+.score>b{font-size:40px;line-height:1;color:var(--top);white-space:nowrap}
+.score>b small{font-size:20px;color:var(--ink)}
+.score span{font-weight:600}
+.score span small{display:block;color:var(--mut);font-weight:400}

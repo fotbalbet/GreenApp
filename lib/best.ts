@@ -1,4 +1,5 @@
 import { db, history } from "@/lib/db";
+import { topPick } from "@/lib/summary";
 import { train, predict } from "@/lib/calcul";
 
 export async function bestPicks() {
@@ -14,7 +15,7 @@ export async function bestPicks() {
   return list.flatMap((m) => {
     const p = predict(models.get(m.league_id)!, m.home_id, m.away_id);
     if (!p || p.lowData) return [];
-    const k = (["home", "away", "over25", "gg"] as const).reduce((a, b) => (p[b] > p[a] ? b : a));
+    const k = topPick(p);
     return [{ m, k, v: p[k] }];
   }).sort((a, b) => b.v - a.v).slice(0, 15);
 }

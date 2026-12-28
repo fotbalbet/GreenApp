@@ -9,7 +9,7 @@ const TABS = [["/", "Meciuri", "ball"], ["/top", "Top 15", "chart"], ["/bilete",
 export default function Nav() {
   const path = usePathname();
   // paginile înrudite aprind aceeași filă
-  const here = path.startsWith("/meci") ? "/" : path === "/banca" ? "/bankroll" : path;
+  const here = path.startsWith("/meci") ? "/" : path === "/banca" ? "/bankroll" : path === "/rezumat" ? "/top" : path;
   return (
     <nav>
       {TABS.map(([href, name, icon]) => (

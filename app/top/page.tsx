@@ -11,6 +11,7 @@ export default async function Top() {
 
   return (
     <>
+      <Link href="/rezumat" className="strip"><span><small>Rezumatul zilei</small><b>Câte au ieșit ieri?</b></span></Link>
       <h2>Top 15 pentru următoarele 48 de ore</h2>
       <div className="box">
         {best.map(({ m, k, v }) => (
