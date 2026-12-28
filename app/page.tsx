@@ -2,6 +2,7 @@ import Link from "next/link";
 import LiveRefresh from "@/components/LiveRefresh";
 import MatchList from "@/components/MatchList";
 import { db, dayKey, hour, TZ } from "@/lib/db";
+import { newsImage } from "@/lib/news";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
     .lt("kickoff", new Date(start + 864e5).toISOString())
     .order("league_id").order("kickoff");
   if (error) return <p>Eroare: {error.message}</p>;
+  // ultima știre, dacă e din ultimele 7 zile
+  const news = d !== today ? null : (await db().from("news").select("id, title, image")
+    .gt("created_at", new Date(Date.now() - 7 * 864e5).toISOString())
+    .order("created_at", { ascending: false }).limit(1)).data?.[0];
 
   const matches = data.filter((m) => dayKey(m.kickoff) === d)
     .map((m) => ({ ...m, time: hour(m.kickoff), title: `${m.leagues.country}: ${m.leagues.name}` }));
@@ -28,6 +33,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           return <Link key={k} href={`/?d=${k}`} className={k === d ? "on" : ""}>{name}</Link>;
         })}
       </div>
+      {news && (
+        <Link href={`/stiri/${news.id}`} className="strip">
+          {news.image && <img src={newsImage(news.image)} alt="" />}
+          <span><small>Știri în cifre</small><b>{news.title}</b></span>
+        </Link>
+      )}
       <LiveRefresh />
       <MatchList key={d} matches={matches} />
     </>

@@ -56,6 +56,7 @@ export async function GET(req: Request) {
     const { data: pending, error } = await db.from("fixtures")
       .select("id, home_id, kickoff")
       .in("status", ["FT", "AET", "PEN"]).eq("stats_synced", false)
+      .not("league_id", "in", "(43,50,51)") // National League nu are statistici
       .order("kickoff", { ascending: false }).limit(100);
     check({ error });
 
