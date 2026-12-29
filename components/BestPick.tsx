@@ -4,7 +4,7 @@ import { pickLabel } from "@/lib/calcul";
 import { itemResult } from "@/lib/result";
 
 export default function BestPick({ m, past, pick, p }: { m: any; past: any[]; pick: string; p: number }) {
-  const kind = pick.split("_")[0];
+  const kind = pick.split("_")[0], out = itemResult({ pick, fixtures: m });
   const stat = kind === "corners" ? "corners" : kind.includes("cards") ? "cards" : "goals";
   const word = { corners: "cornere", cards: "cartonașe", goals: "goluri" }[stat];
 
@@ -40,7 +40,7 @@ export default function BestPick({ m, past, pick, p }: { m: any; past: any[]; pi
       <div className="box" style={{ border: "2px solid var(--top)" }}>
         <div className="row">
           <span className="teams"><b>{pickLabel(pick)}</b></span>
-          <b className="pct" style={{ fontSize: 22 }}>{p}%</b>
+          <b className="pct" style={{ fontSize: 22 }}>{p}%{out === null ? "" : out ? " ✅" : " ❌"}</b>
           {m.status === "NS" && <AddPick pick={{ fixture_id: m.id, pick, probability: p,
             name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
         </div>

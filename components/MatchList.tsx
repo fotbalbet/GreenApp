@@ -2,6 +2,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { isLive, minute } from "@/lib/live";
+import { pickLabel } from "@/lib/calcul";
+import { itemResult } from "@/lib/result";
+import { topPick } from "@/lib/summary";
 import { useFav, Logo } from "@/components/fav";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -42,6 +45,11 @@ export default function MatchList({ matches }: { matches: any[] }) {
   const sorted = [...groups].sort((a, b) => byPct ? top(b[1]) - top(a[1])
     : Number(b[1].some(isFav)) - Number(a[1].some(isFav)));
 
+  // contorul zilei: ce a ieșit din pronosticul ales, la meciurile de pe ecran
+  const pickOf = (m: any) => market === "best" ? topPick(m.pred) : market;
+  const over = shown.filter((m) => m.home_goals !== null && !isLive(m) && m.pred && !m.pred.lowData && itemResult({ pick: pickOf(m), fixtures: m }) !== null);
+  const won = over.filter((m) => itemResult({ pick: pickOf(m), fixtures: m })).length;
+
   return (
     <>
       <div className="form" style={{ marginTop: 8 }}>
@@ -63,6 +71,9 @@ export default function MatchList({ matches }: { matches: any[] }) {
         <button onClick={() => setByPct(!byPct)}>{byPct ? "Ordonat după procent" : "Ordonează după procent"}</button>
         <button onClick={() => setOnlyFav(!onlyFav)}>{onlyFav ? "★ Doar favorite" : "☆ Arată doar favorite"}</button>
       </div>
+      {over.length > 0 && <div className="tally">
+        <span><b>{shown.length} {shown.length === 1 ? "meci" : "meciuri"}</b><small>{market === "best" ? "Cel mai mare procent" : pickLabel(market)}: estimat {Math.round(over.reduce((s, m) => s + m.pred[pickOf(m)], 0) / over.length)}%, ieșit {Math.round(won / over.length * 100)}%</small></span>
+        <em className="ok">✓ {won}</em><em className="no">✕ {over.length - won}</em></div>}
       {!shown.length && <p>Niciun meci pentru filtrele alese.</p>}
       {sorted.map(([id, list]) => (
         <section key={id}>
@@ -84,6 +95,7 @@ export default function MatchList({ matches }: { matches: any[] }) {
                 <span className="teams">
                   <Logo type="teams" id={m.home_id} />{m.home_name}<br />
                   <Logo type="teams" id={m.away_id} />{m.away_name}
+                  {m.home_goals !== null && !isLive(m) && m.pred && !m.pred.lowData && <After m={m} pick={market === "best" ? topPick(m.pred) : market} />}
                   {m.home_goals === null && m.pred && <small style={{ display: "block", color: "var(--mut)" }}>
                     1: {Math.round(m.pred.home)}% · X: {Math.round(m.pred.draw)}% · 2: {Math.round(m.pred.away)}%
                     {m.pred.lowData ? " · puține date" : ""}</small>}
@@ -97,4 +109,11 @@ export default function MatchList({ matches }: { matches: any[] }) {
       ))}
     </>
   );
+}
+
+// după meci: pronosticul de dinainte și dacă a ieșit
+function After({ m, pick }: { m: any; pick: string }) {
+  const r = itemResult({ pick, fixtures: m });
+  if (r === null || m.pred[pick] == null) return null;
+  return <small style={{ display: "block", color: "var(--mut)" }}>{pickLabel(pick)} · {Math.round(m.pred[pick])}% {r ? "✅" : "❌"}</small>;
 }

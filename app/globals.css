@@ -259,3 +259,58 @@ body:has(.land) main{max-width:980px;padding:0 20px}
 .ticket summary small{display:block;color:var(--mut)}.ticket .res{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .ticket[open]{background:#0f1612}.ticket[open]>summary{background:var(--lift)}
 .ticket .row{padding-left:20px}
+
+/* sugestii de scor */
+.tips{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}.tips>small{color:var(--mut);width:100%}
+.tips button{flex:1;padding:8px 4px;font-weight:700;background:none}.tips button small{display:inline;margin-left:5px;font-weight:400;color:var(--mut)}
+.tips .on{border-color:var(--top);color:var(--top)}
+
+/* filele cu linkuri (Top 15) */
+.tabs a{flex:1;text-align:center;padding:10px 6px;border-radius:8px;color:var(--mut)}
+.tabs a[aria-current]{background:var(--lift);color:var(--ink);font-weight:600}
+
+/* butonul de înapoi */
+.back{position:sticky;top:var(--head);z-index:5;background:var(--bg);margin:-12px -12px 4px;padding:8px 12px 6px}
+.back button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px 8px 10px;font-size:15px;font-weight:600}
+.back span{font-size:22px;line-height:18px;color:var(--top)}
+
+/* ‹ data › */
+.daynav{display:flex;align-items:center;gap:6px;background:var(--card);border-radius:12px;padding:5px}
+.daynav>button{flex:none;width:46px;height:44px;padding:0;font-size:26px;line-height:1;background:var(--lift);touch-action:manipulation}
+.daynav>button:disabled{opacity:.3}
+.daynav label{position:relative;flex:1;min-width:0;height:44px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--top);cursor:pointer}
+.daynav label b{color:var(--ink);white-space:nowrap}.daynav label b::first-letter{text-transform:uppercase}
+.daynav select,.daynav input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+.daynav label:focus-within{outline:2px solid var(--top);border-radius:8px}
+/* contorul zilei */
+.tally{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:10px 12px;margin-top:12px}
+.tally>span{flex:1;min-width:0}.tally small{display:block;color:var(--mut)}.tally>.pct{font-size:22px}
+em.ok,em.no,.pcard em{font-style:normal;font-weight:700;font-size:14px;padding:4px 10px;border-radius:99px;white-space:nowrap;background:var(--lift)}
+em.ok,.pcard em.ok{background:#25e06b26;color:var(--top)}em.no,.pcard em.no{background:#ff4d5e26;color:var(--red)}
+/* cardurile mari de la Macheta */
+.pcard{border-radius:14px;margin-bottom:10px}.pcard>a{display:block;padding:12px}
+.pcard .top{display:flex;justify-content:space-between;align-items:center;gap:10px}.pcard .top small{color:var(--mut)}
+.duo{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px;margin:14px 0}
+.duo>span{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-weight:600;overflow-wrap:anywhere;min-width:0}
+.duo .crest{margin:0!important}
+.duo>b{align-self:center;font-size:22px;background:var(--lift);border-radius:10px;padding:8px 14px;text-align:center;white-space:nowrap}.duo>b small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
+.foot{display:flex;gap:18px;border-top:1px solid var(--line);padding-top:10px}.foot span:first-child{flex:1;min-width:0}
+.foot small{display:block;color:var(--mut);font-size:12px}.pcard p{margin:10px 0 0;color:var(--mut);font-size:14px}
+.mch{margin:0!important}.mch+p{margin:0}
+
+/* + : bilet sau Macheta */
+.shade{position:fixed;inset:0;z-index:20;background:#0009;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:560px;background:var(--card);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));animation:up .18s ease-out}
+.sheet button,.sheet .btn{min-height:48px;font-size:16px}.sheet .btn{text-align:center}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.drow{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:8px}.drow .line2 a{flex:1;min-width:0;font-weight:600}.drow .line input{min-width:0}
+
+/* legăturile de sus: semn deasupra, nume dedesubt */
+.links{gap:4px}.hl{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:50px;font-size:11px;font-weight:600;line-height:1.1;color:var(--mut);padding:4px 2px}
+.hl span{font-size:17px;line-height:1}.hl.on{color:var(--top)}.links .gear{margin:0 -6px 0 2px;padding:8px 6px}
+@media(max-width:350px){.links{gap:0;font-size:11px}.hl{min-width:46px;font-size:10px}.brand{font-size:16px;gap:5px}}
+/* bilete speciale */
+.sitem{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.sitem>span:first-child{min-width:0}.sitem small{display:block;color:var(--mut);margin-top:2px}.sitem small b{font-weight:700}
+.sheet{max-height:86dvh;overflow-y:auto}

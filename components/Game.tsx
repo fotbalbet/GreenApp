@@ -6,7 +6,7 @@ import Avatar from "@/components/Avatar";
 import GameTable, { Groups } from "@/components/GameTable";
 import { sb } from "@/lib/client";
 import { dayKey, hour, TZ } from "@/lib/db";
-import { addDays, finalScore, monday, PER_DAY, playable, points } from "@/lib/game";
+import { addDays, finalScore, likelyScores, monday, PER_DAY, playable, points } from "@/lib/game";
 import { isLive, minute } from "@/lib/live";
 import { useUser } from "@/lib/useUser";
 
@@ -63,7 +63,7 @@ function Matches({ me }: { me?: string }) {
     if (g.error || app.error) return setErr("Nu am putut încărca meciurile. Trage în jos sau încearcă din nou.");
     const ids = g.data.filter((x) => x.day === d).map((x) => x.fixture_id as number);
     const [fx, p] = await Promise.all([
-      ids.length ? sb.from("fixtures").select("id, kickoff, status, elapsed, home_name, away_name, home_goals, away_goals, live_home, live_away, leagues(name, country)").in("id", ids).order("kickoff").order("id") : { data: [], error: null },
+      ids.length ? sb.from("fixtures").select("id, kickoff, status, elapsed, home_name, away_name, home_goals, away_goals, live_home, live_away, pred, leagues(name, country)").in("id", ids).order("kickoff").order("id") : { data: [], error: null },
       me && ids.length ? sb.from("game_picks").select("fixture_id, home, away").eq("user_id", me).in("fixture_id", ids) : { data: [], error: null }]);
     if (shown.current !== d) return; // între timp a ales altă zi
     if (fx.error || p.error) return setErr("Nu am putut încărca meciurile. Încearcă din nou.");
@@ -99,6 +99,19 @@ function Matches({ me }: { me?: string }) {
     const r = finalScore(m.f, day), p = who(m);
     return s + (r && p && p[0] !== null && p[1] !== null ? points(p[0], p[1], ...r) : 0);
   }, 0);
+  // completează meciurile fără scor cu cel mai probabil
+  const empty = (list ?? []).filter((m) => canPlay(m.f) && !mine[m.id]?.every((x) => x !== null) && likelyScores(m.f.pred).length);
+  const [filling, setFilling] = useState(false);
+  async function fill() {
+    setFilling(true); setErr("");
+    for (const m of empty) {
+      const { s } = likelyScores(m.f.pred)[0];
+      const { error } = await sb.rpc("save_pick", { p_fixture: m.id, p_home: s[0], p_away: s[1] });
+      if (error) { setErr("Nu am putut completa tot. Încearcă din nou."); break; }
+      setMine((x) => ({ ...x, [m.id]: s }));
+    }
+    setFilling(false);
+  }
   const done = (list ?? []).some((m) => finalScore(m.f, day));
 
   return (
@@ -114,6 +127,8 @@ function Matches({ me }: { me?: string }) {
       {me && done && <div className="duel" style={{ marginTop: 10 }}>
         <span><small>Tu</small><b>{sum((m) => mine[m.id])}</b></span><i>puncte</i><span><small>GreenApp</small><b>{sum((m) => m.app)}</b></span></div>}
       {me && nick && !!list?.length && open > 0 && <p className="hint" role="status">Ai pus {placed} din {list.length}. Se salvează singure și le poți schimba până la fluierul de start.</p>}
+      {me && nick && empty.length > 0 && <button style={{ width: "100%" }} disabled={filling} onClick={fill}>
+        {filling ? "Se completează…" : empty.length === list!.length ? "Completează cu cele mai probabile" : `Completează și ${empty.length === 1 ? "ultimul meci" : `celelalte ${empty.length}`}`}</button>}
       {list?.map((m) => (
         <Card key={m.id} m={m} day={day} me={me} can={!!me && nick} score={mine[m.id] ?? [null, null]}
           change={(s) => setMine((x) => ({ ...x, [m.id]: s }))} />
@@ -124,6 +139,7 @@ function Matches({ me }: { me?: string }) {
           <p><b>3 puncte</b> dacă nimerești scorul exact.</p>
           <p><b>1 punct</b> dacă nimerești doar cine câștigă sau că e egal.</p>
           <p>Contează scorul după 90 de minute. Un meci amânat sau anulat nu dă puncte nimănui.</p>
+          <p>„Cele mai probabile” sunt o sugestie din statistici. Chiar și primul scor iese doar cam o dată din 8–10, așa că poți merge pe mâna ta.</p>
           <p>Fiecare meci se închide la fluierul de start. Abia atunci se vede ce au pus ceilalți și GreenApp.</p>
           <p>GreenApp joacă și el, cu scorul care iese cel mai bine după procentele lui.</p>
           <p>Clasamentul pornește de la zero în fiecare luni.</p>
@@ -138,6 +154,7 @@ const canPlay = (f: any) => ["NS", "TBD"].includes(f.status) && Date.parse(f.kic
 function Card({ m, day, me, can, score, change }: { m: Match; day: string; me?: string; can: boolean; score: Score; change: (s: Score) => void }) {
   const { f } = m, open = canPlay(f), r = finalScore(f, day), live = isLive(f);
   const started = Date.parse(f.kickoff) <= Date.now(), off = !open && !r && !live && !["NS", "TBD", "FT", "AET", "PEN"].includes(f.status);
+  const tips = open ? likelyScores(f.pred) : [];
   const [state, setState] = useState("");
   const wait = useRef<{ t: ReturnType<typeof setTimeout>; go: () => void } | null>(null);
   const turn = useRef(0);
@@ -151,6 +168,9 @@ function Card({ m, day, me, can, score, change }: { m: Match; day: string; me?: 
   function press(side: 0 | 1, by: 1 | -1) {
     const s: Score = [score[0] ?? 0, score[1] ?? 0];
     s[side] = score[side] === null ? (by > 0 ? 1 : 0) : Math.min(20, Math.max(0, s[side]! + by));
+    put(s);
+  }
+  function put(s: Score) {
     change(s); setState("Se salvează…");
     if (wait.current) clearTimeout(wait.current.t);
     const n = ++turn.current;
@@ -181,6 +201,10 @@ function Card({ m, day, me, can, score, change }: { m: Match; day: string; me?: 
       <small className="top"><span>{f.leagues?.country}: {f.leagues?.name}</span>
         <span>{live ? <b style={{ color: "var(--red)" }}>{minute(f)}</b> : r ? "Final" : off ? "Amânat sau anulat" : hour(f.kickoff)}</span></small>
       {line(0, f.home_name)}{line(1, f.away_name)}
+      {open && can && tips.length > 0 && <div className="tips"><small>Cele mai probabile</small>{tips.map((t) => {
+        const on = score[0] === t.s[0] && score[1] === t.s[1];
+        return <button key={t.s.join("-")} aria-pressed={on} className={on ? "on" : ""} onClick={() => !on && put(t.s)}>{t.s.join("-")}<small>{t.p}%</small></button>;
+      })}</div>}
       {open && state && <small role="status" className="state">{state}</small>}
       {!open && <div className="picks">
         {me && <div><span>Tu</span>{verdict(score[0] === null ? null : score)}</div>}

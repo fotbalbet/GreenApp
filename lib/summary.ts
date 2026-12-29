@@ -36,3 +36,15 @@ export async function summary(day: string): Promise<{ top: Item[]; macheta: Item
     ({ id: `m${x.id}`, m: x.fixtures, pick: x.pick, odds: x.odds ?? undefined, main: x.main, r: pickOutcome(x) }));
   return { top, macheta };
 }
+
+// Top 15 pentru meciurile neîncepute din următoarele ore
+export async function nextTop(hours: number): Promise<Item[]> {
+  const { data, error } = await db().from("fixtures").select("*, leagues(name, country)").in("status", ["NS", "TBD"])
+    .gt("kickoff", new Date().toISOString()).lt("kickoff", new Date(Date.now() + hours * 36e5).toISOString())
+    .not("pred", "is", null).order("kickoff").limit(1000);
+  if (error) throw new Error(error.message);
+  return data.filter((m) => !m.pred.lowData).map((m): Item => {
+    const pick = topPick(m.pred);
+    return { id: `t${m.id}`, m, pick, p: m.pred[pick], r: "open" };
+  }).sort((a, b) => b.p! - a.p!).slice(0, 15);
+}

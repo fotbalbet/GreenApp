@@ -29,7 +29,15 @@ export function bestScore(lh: number, la: number): [number, number] {
   return best;
 }
 
-const LEAGUE: Record<number, number> = { 2: 10, 283: 8, 39: 8, 140: 7, 3: 7, 135: 7, 78: 6.5, 61: 6, 848: 5, 94: 4, 88: 4, 203: 4, 40: 3, 179: 2, 144: 2, 197: 2 };
+// cele mai probabile scoruri, ca sugestie
+export function likelyScores(pred: any, n = 3): { s: [number, number]; p: number }[] {
+  if (!pred || pred.lh == null || pred.la == null) return [];
+  const ph = poisson(pred.lh, 8), pa = poisson(pred.la, 8);
+  return ph.flatMap((x, h) => pa.map((y, a) => ({ s: [h, a] as [number, number], raw: x * y })))
+    .sort((a, b) => b.raw - a.raw).slice(0, n).map(({ s, raw }) => ({ s, p: Math.round(raw * 100) }));
+}
+
+const LEAGUE: Record<number, number> = { 2: 10, 283: 8, 39: 8, 140: 7, 3: 7, 135: 7, 78: 6.5, 61: 6, 848: 5, 94: 4, 88: 4, 203: 4, 40: 3, 307: 3, 179: 2, 144: 2, 197: 2 };
 const KNOWN = new Set([
   33, 34, 40, 42, 47, 49, 50, 66, 529, 530, 541, 157, 165, 168, 173, 81, 85, 489, 492, 496, 497, 499, 505, // echipe mari
   211, 212, 228, 194, 197, 209, 611, 645, 549, 247, 257,

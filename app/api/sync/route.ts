@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { api, statsRow, LEAGUES } from "@/lib/api-football";
+import { api, statsRow, LEAGUES, NEW_LEAGUES } from "@/lib/api-football";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -26,12 +26,21 @@ export async function GET(req: Request) {
       const current = (await api("/leagues?current=true")).filter((x) => LEAGUES.includes(x.league.id));
 
       for (const item of current) {
+        const country = (item.country.name as string).replaceAll("-", " "), expected = NEW_LEAGUES[item.league.id];
+        if (expected && expected !== country) { failed.push(`${item.league.id} e ${country}: ${item.league.name}, nu ${expected}`); continue; }
         const season: number = item.seasons.find((s: any) => s.current).year;
         try {
           check(await db.from("leagues").upsert({
-            id: item.league.id, name: item.league.name, country: item.country.name, season,
+            id: item.league.id, name: item.league.name, country, season,
           }));
-          const seasons = url.searchParams.has("prev") ? [season - 1, season] : [season];
+          // la un campionat nou aducem o dată și sezonul trecut, ca să avem din ce calcula
+          let prev = url.searchParams.has("prev");
+          if (expected && !prev) {
+            const old = await db.from("fixtures").select("id").eq("league_id", item.league.id)
+              .lt("kickoff", new Date(Date.UTC(season, 5, 15)).toISOString()).limit(1);
+            check(old); prev = !old.data?.length;
+          }
+          const seasons = prev ? [season - 1, season] : [season];
           for (const s of seasons) {
             const list = await api(`/fixtures?league=${item.league.id}&season=${s}`);
             const rows = list.map((f) => ({
@@ -55,25 +64,18 @@ export async function GET(req: Request) {
 
     // Cornere, cartonașe, șuturi: până la 1000 de meciuri la o rulare, câte 20 într-o singură cerere
     const { data: pending, error } = await db.from("fixtures")
-      .select("id, home_id, away_id, kickoff, stats_synced")
+      .select("id, kickoff")
       .in("status", ["FT", "AET", "PEN"]).eq("sot_synced", false)
       .not("league_id", "in", "(43,50,51)") // National League nu are statistici
       .order("kickoff", { ascending: false }).limit(1000);
     check({ error });
-    let single = 0;
-
     for (let n = 0; n < (pending ?? []).length && Date.now() - started < 200000; n += 20) {
       const part = pending!.slice(n, n + 20);
       const list = await api(`/fixtures?ids=${part.map((f) => f.id).join("-")}`);
       await Promise.all(part.map(async (f) => {
-        let row = statsRow(list.find((x) => x.fixture.id === f.id) ?? {});
+        const row = statsRow(list.find((x) => x.fixture.id === f.id) ?? {});
         if (!row) {
-          if (Date.now() - Date.parse(f.kickoff) < 3 * 864e5) return; // pot apărea mai târziu
-          // meci vechi fără statistici: mai întrebăm o dată separat, apoi renunțăm
-          if (!f.stats_synced) {
-            if (++single > 100) return;
-            row = statsRow({ teams: { home: { id: f.home_id }, away: { id: f.away_id } }, statistics: await api(`/fixtures/statistics?fixture=${f.id}`) });
-          }
+          if (Date.now() - Date.parse(f.kickoff) < 3 * 864e5) return; // pot apărea mai târziu; la meciurile vechi renunțăm
         }
         check(await db.from("fixtures").update(row ?? { stats_synced: true, sot_synced: true }).eq("id", f.id));
         if (row) stats++;

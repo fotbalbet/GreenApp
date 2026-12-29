@@ -1,10 +1,16 @@
 // Se folosește DOAR pe server: cheia nu ajunge în browser.
+// campionate adăugate pe 29 decembrie, cu țara la care ne așteptăm: dacă API-ul dă altă țară, sărim peste ele
+export const NEW_LEAGUES: Record<number, string> = {
+  383: "Israel", 95: "Portugal", 180: "Scotland", 188: "Australia", 307: "Saudi Arabia",
+  301: "United Arab Emirates", 200: "Morocco", 186: "Algeria", 262: "Mexico",
+};
 export const LEAGUES = [
   39, 40, 41, 42, 140, 141, 135, 136, 78, 79, 61, 62, // Anglia, Spania, Italia, Germania, Franța
   283, 284,                                           // România
   88, 94, 144, 179, 203, 197, 207, 218, 119, 103, 113, 106, 71, 253,
   2, 3, 848,                                          // cupe europene
   43, 50, 51, 233,                                    // National League + North + South, Egipt
+  ...Object.keys(NEW_LEAGUES).map(Number),
 ];
 
 export async function api(path: string): Promise<any[]> {

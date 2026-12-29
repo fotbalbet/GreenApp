@@ -10,6 +10,7 @@ import BestPick from "@/components/BestPick";
 import AddPick from "@/components/AddPick";
 import Why from "@/components/Why";
 import Ask from "@/components/Ask";
+import { itemResult } from "@/lib/result";
 import { train, predict, totals, teamCards, shotLines, LABELS } from "@/lib/calcul";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +47,12 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       ? lines.map((x) => ({ pick: `${codes[title]}_${x.line}`, p: x.p })) : []),
   ].sort((a, b) => b.p - a.p)[0];
 
+  // după meci: ce a ieșit și ce nu
+  const mark = (pick: string) => {
+    const r = itemResult({ pick, fixtures: m });
+    return r === null ? "" : r ? " ✅" : " ❌";
+  };
+
   return (
     <>
       <h1>{m.home_name} – {m.away_name}</h1>
@@ -74,7 +81,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         {p ? Object.entries(LABELS).map(([k, label]) => (
           <div className="row" key={k}>
             <span className="teams">{label}</span>
-            <b>{p[k as keyof typeof LABELS]}%</b>
+            <b>{p[k as keyof typeof LABELS]}%{mark(k)}</b>
             {m.status === "NS" && <AddPick pick={{ fixture_id: m.id, pick: k, probability: p[k as keyof typeof LABELS],
               name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
           </div>
@@ -89,7 +96,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
             {lines ? lines.map((x) => (
               <div className="row" key={x.line}>
                 <span className="teams">Peste {x.line}</span>
-                <b>{x.p}%</b>
+                <b>{x.p}%{mark(`${codes[title]}_${x.line}`)}</b>
                 {m.status === "NS" && <AddPick pick={{ fixture_id: m.id,
                   pick: `${codes[title]}_${x.line}`, probability: x.p,
                   name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
@@ -109,14 +116,14 @@ export default async function Match({ params }: { params: Promise<{ id: string }
               {lines.map((x) => (
                 <div className="row" key={x.line}>
                   <span className="teams">Peste {x.line}</span>
-                  <b>{x.p}%</b>
+                  <b>{x.p}%{mark(`${side}${kind}_${x.line}`)}</b>
                   {m.status === "NS" && <AddPick pick={{ fixture_id: m.id, pick: `${side}${kind}_${x.line}`, probability: x.p,
                     name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
                 </div>
               ))}
             </section>
           ))}
-          {groups && <small className="hint" style={{ padding: "0 12px 12px" }}>{kind === "sot" && "Procente noi, încă le verificăm pe meciuri reale. "}Agențiile pot număra
+          {groups && <small className="hint" style={{ padding: "0 12px 12px" }}>Agențiile pot număra
             șuturile puțin diferit.</small>}
         </details>
       ))}

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import localFont from "next/font/local";
+import Back from "@/components/Back";
 import HeadLinks from "@/components/HeadLinks";
 import Icon from "@/components/Icon";
 import Mark from "@/components/Mark";
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </span>
         </header>
         <main>
+          <Back />
           {children}
           <footer>18+. Procentele sunt estimări, nu garanții. Scorurile live pot avea o mică întârziere. <Link href="/stiri">Știri</Link> · <Link href="/invata">Învață cifrele</Link> · <Link href="/rezumat">Rezumat</Link> · <Link href="/istoric">Istoric</Link> · <Link href="/acuratete">Acuratețe</Link> · <Link href="/confidentialitate">Confidențialitate</Link> · <Link href="/setari#contact">Contact</Link></footer>
         </main>

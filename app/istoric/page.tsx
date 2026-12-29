@@ -13,7 +13,7 @@ export default async function History() {
 
   return (
     <>
-      <p><small>Pronosticurile publicate nu pot fi modificate din site. Se numără și pierderile.</small></p>
+      <p><small>Pronosticurile publicate nu pot fi modificate din site. La Macheta, doar cota se poate completa, până începe meciul. Biletele speciale își au evidența pe pagina lor. Se numără și pierderile.</small></p>
       {(["macheta", "live"] as const).map((s) => {
         const all = rows.filter((x) => x.section === s);
         const done = all.filter((x) => x.r === "won" || x.r === "lost");

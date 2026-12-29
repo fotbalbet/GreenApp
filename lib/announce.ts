@@ -6,7 +6,9 @@ import type { Kind } from "@/lib/events";
 export async function announcePicks() {
   const db = admin();
   const { data: log } = await db.from("push_log").select("key, value");
+  await announceSpecials(log?.find((x) => x.key === "special")?.value);
   for (const { key, value } of log ?? []) {
+    if (key !== "macheta" && key !== "live") continue;
     const { data } = await db.from("admin_picks").select("id, pick, odds, created_at, fixtures(home_name, away_name)")
       .eq("section", key).gt("id", value).order("id");
     const list = (data ?? []) as any[];
@@ -42,4 +44,20 @@ export async function sendEvents(list: { m: any; kind: Kind; title: string; body
       ...(favs.data ?? []).filter((f) => f.teams.includes(m.home_id) || f.teams.includes(m.away_id)).map((f) => f.user_id)]);
     if (users.size) await push((u) => users.has(u) && ok.get(kind)!(u), title, body, `/meci/${m.id}`, `meci-${m.id}`);
   }
+}
+
+// Bilete speciale publicate; value = momentul ultimului anunțat, în milisecunde
+async function announceSpecials(value?: number) {
+  if (value === undefined) return;
+  const db = admin();
+  const { data } = await db.from("special_tickets").select("id, title, published_at, special_items(id)").eq("status", "published")
+    .gt("published_at", new Date(value).toISOString()).order("published_at");
+  // timpul din baza de date are microsecunde: rotunjim în sus ca să nu anunțăm de două ori
+  const list = (data ?? []) as any[], stamp = list.length ? Date.parse(list[list.length - 1].published_at) + 1 : 0;
+  if (!list.length || stamp <= value) return;
+  const claimed = await db.from("push_log").update({ value: stamp }).eq("key", "special").eq("value", value).select("key");
+  if (!claimed.data?.length) return;
+  const ok = await wants("special");
+  for (const t of list) if (Date.now() - Date.parse(t.published_at) < 36e5)
+    await push(ok, `🎟 Bilet nou: ${t.title}`, `${t.special_items.length} ${t.special_items.length === 1 ? "meci" : "meciuri"}. Vezi pronosticurile și șansa să iasă.`, "/speciale", `special-${t.id}`);
 }

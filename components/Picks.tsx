@@ -1,11 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import DayNav from "@/components/DayNav";
+import { Logo } from "@/components/fav";
 import LiveOdds from "@/components/LiveOdds";
+import MachetaDraft from "@/components/MachetaDraft";
 import { sb } from "@/lib/client";
 import { pickOutcome } from "@/lib/result";
 import { pickLabel, CODES } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
+import { dayKey } from "@/lib/db";
+import { addDays } from "@/lib/game";
 
 const when = (d: string) => new Date(d).toLocaleString("ro-RO",
   { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -25,7 +30,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
 
   async function load() {
     const r = await sb.from("admin_picks").select("*, fixtures(*, leagues(name, country))")
-      .eq("section", section).gt("created_at", new Date(Date.now() - (live ? 1 : 30) * 864e5).toISOString())
+      .eq("section", section).gt("created_at", new Date(Date.now() - (live ? 1 : 90) * 864e5).toISOString())
       .order("created_at", { ascending: false });
     if (r.error) setMsg(r.error.message); else setRows(r.data);
   }
@@ -39,7 +44,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
       const a = await sb.from("admins").select("user_id").eq("user_id", data.session.user.id).maybeSingle();
       if (!a.data) return;
       setAdmin(true);
-      const m = await sb.from("fixtures").select("id, home_name, away_name, kickoff")
+      const m = await sb.from("fixtures").select("id, home_name, away_name, kickoff, pred")
         .gt("kickoff", new Date(Date.now() - (live ? 3 : 0) * 36e5).toISOString())
         .lt("kickoff", new Date(Date.now() + (live ? 12 : 72) * 36e5).toISOString())
         .order("kickoff").limit(1000);
@@ -61,22 +66,36 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
     const m = x.fixtures;
     const coded = CODES.includes(x.pick);
     // la pronosticurile din listă rezultatul vine din scor; manual se poate doar anula
-    const r = pickOutcome(x);
+    const r = pickOutcome(x), on = isLive(m), p = x.probability != null ? Number(x.probability) : m.pred?.[x.pick];
+    const side = (id: number, name: string) => <span><Logo type="teams" id={id} size={46} />{name}</span>;
     return (
-      <div className="box" key={x.id} style={{ marginBottom: 8 }}>
-        <div className="row">
-          <span className="teams">
-            <small>{m.leagues?.country}: {m.leagues?.name} · {when(m.kickoff)}</small><br />
-            <Link href={`/meci/${m.id}`}>{m.home_name} – {m.away_name}</Link><br />
-            <b>{pickLabel(x.pick)}{x.odds ? ` @ ${x.odds}` : ""}</b>
-            {x.note && <><br /><small>{x.note}</small></>}
-            {isLive(m) && <><br /><b style={{ color: "var(--red)" }}>{minute(m)} · {m.live_home}-{m.live_away}</b></>}
-            {live && isLive(m) && m.live_stats && Object.entries(m.live_stats).map(([k, v]: any) =>
-              <small key={k} style={{ display: "block" }}>{k}: {v[0]} – {v[1]}</small>)}
-            {live && isLive(m) && <LiveOdds m={m} />}
-          </span>
-          <span>{r === "won" ? "✅" : r === "lost" ? "❌" : r === "void" ? "anulat" : "⏳"}</span>
-        </div>
+      <div className="box pcard" key={x.id}>
+        <Link href={`/meci/${m.id}`}>
+          <div className="top"><small>{m.leagues?.country}: {m.leagues?.name}</small>
+            {r === "won" ? <em className="ok">✓ Ieșit</em> : r === "lost" ? <em className="no">✕ Pierdut</em> : r === "void" ? <em>Anulat</em>
+              : on ? <em className="no">{minute(m)}</em> : <em>⏳ {m.home_goals !== null ? "Se verifică" : "Urmează"}</em>}</div>
+          <div className="duo">{side(m.home_id, m.home_name)}
+            <b>{on ? `${m.live_home} - ${m.live_away}` : m.home_goals !== null ? `${m.home_goals} - ${m.away_goals}` : <>{when(m.kickoff).split(", ")[1]}<small>{when(m.kickoff).split(", ")[0]}</small></>}</b>
+            {side(m.away_id, m.away_name)}</div>
+          <div className="foot"><span><small>Pronostic</small><b>{pickLabel(x.pick)}</b></span>
+            {typeof p === "number" && <span><small>Procent</small><b className="pct">{Math.round(p)}%</b></span>}
+            {x.odds && <span><small>Cotă</small><b>{Number(x.odds).toFixed(2)}</b></span>}</div>
+          {x.note && <p>{x.note}</p>}
+        </Link>
+        {live && on && <div style={{ padding: "0 12px 10px" }}>
+          {m.live_stats && Object.entries(m.live_stats).map(([k, v]: any) => <small key={k} style={{ display: "block" }}>{k}: {v[0]} – {v[1]}</small>)}
+          <LiveOdds m={m} />
+        </div>}
+        {admin && !live && Date.parse(m.kickoff) > Date.now() && <form className="row" key={`c${x.odds}`} onSubmit={(e) => {
+          e.preventDefault();
+          const s = String(new FormData(e.currentTarget).get("odds")).trim(), n = Number(s.replace(",", "."));
+          if (s && !(n > 1 && n < 1000)) return setMsg("Scrie o cotă corectă.");
+          run(sb.from("admin_picks").update({ odds: s ? n : null }).eq("id", x.id));
+        }}>
+          <input name="odds" inputMode="decimal" aria-label="Cota" placeholder="Pune cota" defaultValue={x.odds ?? ""} style={{ flex: 1, minWidth: 0 }} />
+          <button>Salvează cota</button>
+          <button type="button" onClick={() => run(sb.from("admin_picks").update({ main: !x.main }).eq("id", x.id))}>{x.main ? "La rest" : "La cota 2+"}</button>
+        </form>}
         {admin && <div className="row">
           <select value={x.result ?? ""} onChange={(e) =>
             run(sb.from("admin_picks").update({ result: e.target.value || null }).eq("id", x.id))}>
@@ -89,12 +108,15 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
     );
   };
 
-  const dayOf = (x: any) => new Date(x.created_at).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" });
-  const days = [...new Set(rows.map(dayOf))];
-  const current = day || days[0];
-  const shown = live ? rows : rows.filter((x) => dayOf(x) === current);
-  const count = (r: string) => shown.filter((x) => pickOutcome(x) === r).length;
-  const won = count("won"), lost = count("lost");
+  const days = [...new Set(rows.map((x) => dayKey(x.created_at)))].sort().reverse();
+  const current = days.includes(day) ? day : days[0];
+  const shown = live ? rows : rows.filter((x) => dayKey(x.created_at) === current);
+  const tally = (l: any[]) => {
+    const done = l.filter((x) => ["won", "lost"].includes(pickOutcome(x))), won = done.filter((x) => pickOutcome(x) === "won"), priced = done.filter((x) => x.odds);
+    return { won: won.length, lost: done.length - won.length, done: done.length, open: l.filter((x) => pickOutcome(x) === "open").length,
+      priced: priced.length, gain: priced.reduce((s, x) => s + (pickOutcome(x) === "won" ? x.odds - 1 : -1), 0) };
+  };
+  const t = tally(shown), week = tally(rows.filter((x) => dayKey(x.created_at) > addDays(dayKey(Date.now()), -7)));
 
   const group = (title: string, list: any[], pct: number) => list.length > 0 && (
     <>
@@ -106,19 +128,19 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
 
   return (
     <div className="form">
-      <h2>{live ? "🔴 Recomandări live" : "Macheta zilei"}</h2>
+      <h2 className="mch">{live ? "🔴 Recomandări live" : "Macheta zilei"}</h2>
       {live ? <p><small>Cotele live se schimbă repede. Datele pot întârzia 1–2 minute.</small></p>
         : <p>Fă cota 2+ cu <b>2%</b> din bancă, iar restul cu <b>1%</b>.</p>}
       {live ? rows.map(card) : <>
-        {days.length > 0 && <select value={current} onChange={(e) => setDay(e.target.value)}>
-          {days.map((d) => <option key={d}>{d}</option>)}
-        </select>}
-        {shown.length > 0 && <div className="box">
-          <div className="row"><span>✅ Corecte</span><b>{won}</b></div>
-          <div className="row"><span>❌ Greșite</span><b>{lost}</b></div>
-          <div className="row"><span>⏳ În așteptare</span><b>{count("open")}</b></div>
-          <div className="row"><span>Rată de reușită</span><b>{won + lost ? Math.round(won / (won + lost) * 100) + "%" : "–"}</b></div>
-        </div>}
+        <MachetaDraft reload={load} />
+        {current && <DayNav day={current} list={days} go={setDay} />}
+        {shown.length > 0 && <div className="tally" style={{ marginTop: 0 }}>
+          <span><b>{shown.length} {shown.length === 1 ? "meci" : "meciuri"}</b>{t.open > 0 && <small>{t.open} în așteptare</small>}</span>
+          <em className="ok">✓ {t.won}</em><em className="no">✕ {t.lost}</em></div>}
+        {week.done > 0 && <div className="tally" style={{ marginTop: 0 }}>
+          <span><b>Ultimele 7 zile: {week.won} din {week.done}</b>
+            <small>{week.done < 30 ? "Încă puține meciuri, norocul contează mult. " : ""}{week.priced > 0 && `Cu 1 leu pe fiecare: ${week.gain > 0 ? "+" : ""}${week.gain.toFixed(2)} lei`}</small></span>
+          <b className="pct">{Math.round(week.won / week.done * 100)}%</b></div>}
         {group("Biletul cota 2+", shown.filter((x) => x.main), 2)}
         {group("Restul meciurilor", shown.filter((x) => !x.main), 1)}
       </>}
@@ -157,7 +179,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
         <button onClick={async () => {
           if (!f.fixture || !f.pick.trim()) return setMsg("Alege meciul și pronosticul.");
           await run(sb.from("admin_picks").insert({ section, fixture_id: Number(f.fixture), pick: f.pick.trim(),
-            odds: Number(f.odds.replace(",", ".")) || null, note: f.note || null, main: f.main }));
+            odds: Number(f.odds.replace(",", ".")) || null, probability: matches.find((m) => m.id === Number(f.fixture))?.pred?.[f.pick] ?? null, note: f.note || null, main: f.main }));
           setF({ fixture: "", pick: "", odds: "", note: "", main: false });
         }}>Publică</button>
       </>}

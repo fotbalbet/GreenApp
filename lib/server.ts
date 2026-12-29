@@ -17,7 +17,7 @@ export async function wants(pref: Pref): Promise<(user: string) => boolean> {
   const chosen = new Map((data ?? []).map((x) => [x.user_id as string, x[pref] as boolean]));
   // cine e în pauză nu primește nimic legat de pariuri
   const paused = new Set<string>();
-  if (["macheta", "live", "tickets", "game"].includes(pref)) {
+  if (["macheta", "live", "tickets", "game", "special"].includes(pref)) {
     const r = await admin().from("bank_rules").select("user_id").gt("pause_until", new Date().toISOString()).limit(1000);
     for (const x of r.data ?? []) paused.add(x.user_id);
   }

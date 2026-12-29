@@ -1,9 +1,11 @@
 import Link from "next/link";
+import HomeDay from "@/components/HomeDay";
 import LiveRefresh from "@/components/LiveRefresh";
 import MatchList from "@/components/MatchList";
 import { db, dayKey, hour, TZ } from "@/lib/db";
 import { LESSONS } from "@/lib/lessons";
 import { newsImage } from "@/lib/news";
+import { FIRST_DAY } from "@/lib/summary";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +31,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
   return (
     <>
-      <div className="days">
+      <HomeDay day={d} today={today} />
+      <div className="days" style={{ marginTop: 8 }}>
         {[-1, 0, 1, 2, 3, 4, 5, 6].map((i) => {
           const t = Date.now() + i * 864e5, k = dayKey(t);
           const name = i === 0 ? "Azi" : new Date(t).toLocaleDateString("ro-RO", { timeZone: TZ, weekday: "short", day: "numeric" });
@@ -45,6 +48,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       {!news && d === today && <Link href={`/invata/${lesson.slug}`} className="strip"><span><small>Învață cifrele</small><b>{lesson.title}</b></span></Link>}
       <LiveRefresh />
       <MatchList key={d} matches={matches} />
+      {d < FIRST_DAY && matches.length > 0 && <p><small className="hint">Pronosticurile de dinainte de meci se păstrează din 27 decembrie 2026. Pentru zilele mai vechi vezi doar scorurile.</small></p>}
     </>
   );
 }

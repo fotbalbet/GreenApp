@@ -8,6 +8,7 @@ import Ask from "@/components/Ask";
 import { checkStake, lei, loadBank } from "@/lib/bank";
 import { Pick, readDraft, saveDraft } from "@/components/AddPick";
 import { pickLabel as label } from "@/lib/calcul";
+import { pct, together } from "@/lib/drafts";
 import { isLive, minute } from "@/lib/live";
 import { itemResult, isVoid, needsOdds, result } from "@/lib/result";
 
@@ -104,9 +105,10 @@ function Tickets() {
 
       <h2>Biletul în lucru</h2>
       <div className="box">
-        {draft.map((x) => (
+        {[...draft].sort((a, b) => b.probability - a.probability).map((x) => (
           <div className="row" key={x.fixture_id}>
-            <span className="teams">{x.name}<br /><small>{label(x.pick)} · {x.probability}%</small></span>
+            <span className="teams">{x.name}<br /><small>{label(x.pick)}</small> <b className="pct">{x.probability}%</b>
+              {draft.length > 1 && <><br /><small className="hint">Fără el, ies toate: {pct(together(draft.filter((y) => y !== x)))}</small></>}</span>
             <button onClick={() => set(draft.filter((y) => y !== x), auto)}>✕</button>
           </div>
         ))}
@@ -152,7 +154,7 @@ function Tickets() {
             <b>{new Date(t.created_at).toLocaleDateString("ro-RO")}{t.auto ? " · automat" : ""}{t.odds ? ` · cota ${t.odds} · ${t.stake} lei` : ""}</b>
             <button onClick={async () => { await sb.from("tickets").delete().eq("id", t.id); load(); }}>Șterge</button>
           </div>
-          <div className="row"><button onClick={() => copy(t.ticket_items.map((i: any) =>
+          <div className="row">{result(t) === "open" && t.ticket_items.length > 1 && t.ticket_items.every((i: any) => i.probability != null) && <small className="hint">Șansa să iasă tot, la salvare: {pct(together(t.ticket_items))}</small>}<button onClick={() => copy(t.ticket_items.map((i: any) =>
             `${i.fixtures.home_name} – ${i.fixtures.away_name}: ${label(i.pick)}`))}>📋 Copiază biletul</button></div>
           {needsOdds(t) && <div className="row"><Link href="/banca">
             <b>Un meci a fost anulat, restul au ieșit. Pune cota recalculată în Banca mea →</b></Link></div>}
@@ -161,7 +163,7 @@ function Tickets() {
               <span className="teams">
                 <small>{i.fixtures.leagues?.country}: {i.fixtures.leagues?.name} · {new Date(i.fixtures.kickoff).toLocaleString("ro-RO",
                   { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small><br />
-                {i.fixtures.home_name} – {i.fixtures.away_name}<br /><small>{label(i.pick)}</small>
+                {i.fixtures.home_name} – {i.fixtures.away_name}<br /><small>{label(i.pick)}</small>{i.probability != null && <> <b className="pct">{i.probability}%</b></>}
                 {isLive(i.fixtures) && <><br /><b style={{ color: "var(--red)" }}>
                   {minute(i.fixtures)} · {i.fixtures.live_home}-{i.fixtures.live_away}</b></>}</span>
               <span>{mark(i)}</span>
