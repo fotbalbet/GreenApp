@@ -4,7 +4,7 @@ import Mark from "@/components/Mark";
 import { EMAIL } from "@/lib/contact";
 
 const title = "GreenApp: vezi cum stau echipele înainte de meci";
-const description = "Statistici de fotbal din peste 30 de competiții: procente, formă, clasamente, scoruri live și notificări.";
+const description = "Statistici de fotbal din peste 50 de competiții: procente, formă, clasamente, scoruri live și notificări.";
 export const metadata: Metadata = {
   title, description,
   metadataBase: new URL("https://greenapp-ten.vercel.app"),
@@ -35,7 +35,7 @@ export default function Presentation() {
       <section className="hero">
         <Mark size={132} />
         <h1>Vezi cum stau echipele <em>înainte de meci</em></h1>
-        <p>Statistici de fotbal din peste 30 de competiții, simplu, pe telefon.</p>
+        <p>Statistici de fotbal din peste 50 de competiții, simplu, pe telefon.</p>
         <Link className="btn main" href="/">Deschide aplicația</Link>
       </section>
 

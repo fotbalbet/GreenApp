@@ -7,7 +7,7 @@ export async function bestPicks() {
     .eq("status", "NS")
     .gt("kickoff", new Date().toISOString())
     .lt("kickoff", new Date(Date.now() + 2 * 864e5).toISOString())
-    .order("kickoff").limit(400);
+    .order("kickoff").limit(1000);
   const list = data ?? [];
   const ids = [...new Set(list.map((m) => m.league_id as number))];
   const models = new Map(await Promise.all(ids.map(async (l) => [l, train(await history(l))] as const)));

@@ -1,8 +1,12 @@
 // Se folosește DOAR pe server: cheia nu ajunge în browser.
-// campionate adăugate pe 29 decembrie, cu țara la care ne așteptăm: dacă API-ul dă altă țară, sărim peste ele
+// campionate adăugate din 29 decembrie, cu țara la care ne așteptăm: dacă API-ul dă altă țară, sărim peste ele
 export const NEW_LEAGUES: Record<number, string> = {
   383: "Israel", 95: "Portugal", 180: "Scotland", 188: "Australia", 307: "Saudi Arabia",
   301: "United Arab Emirates", 200: "Morocco", 186: "Algeria", 262: "Mexico",
+  // a doua tură
+  204: "Turkey", 89: "Netherlands", 145: "Belgium", 318: "Cyprus", 345: "Czech Republic", 210: "Croatia", 332: "Slovakia",
+  271: "Hungary", 172: "Bulgaria", 286: "Serbia", 408: "Northern Ireland", 183: "Scotland", 184: "Scotland",
+  305: "Qatar", 288: "South Africa",
 };
 export const LEAGUES = [
   39, 40, 41, 42, 140, 141, 135, 136, 78, 79, 61, 62, // Anglia, Spania, Italia, Germania, Franța
