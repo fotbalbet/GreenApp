@@ -36,8 +36,8 @@ export default async function Accuracy() {
           for (const x of totals(prior, m.home_id, m.away_id, kind, [...lines]) ?? [])
             extra.push({ k: `${kind}_${x.line}`, p: x.p, ok: m["home_" + kind] + m["away_" + kind] > x.line });
         }
-        for (const kind of ["shots", "sot"] as const) {
-          if (m["home_" + kind] == null || m.home_shots + m.away_shots === 0) continue;
+        for (const kind of ["shots", "sot", "fouls"] as const) {
+          if (m["home_" + kind] == null || (kind !== "fouls" && m.home_shots + m.away_shots === 0)) continue;
           const x = shotLines(prior, m.home_id, m.away_id, kind);
           for (const [side, v] of [["", "total"], ["h", "home"], ["a", "away"]] as const)
             for (const l of x?.[v] ?? []) extra.push({ k: `${side}${kind}_${l.line}`, p: l.p,
@@ -88,9 +88,10 @@ export default async function Accuracy() {
       {table("Cornere și cartonașe",
         ["corners_7.5", "corners_8.5", "corners_9.5", "corners_10.5", "hcorners_3.5", "hcorners_5.5", "acorners_2.5", "acorners_4.5", "cards_3.5", "cards_4.5", "cards_5.5", "hcards_1.5", "acards_1.5"]
           .map((k) => [pickLabel(k), extra.filter((r) => r.k === k)]))}
-      {table("Șuturi și șuturi pe poartă",
+      {table("Șuturi, șuturi pe poartă și faulturi",
         ["shots_21.5", "shots_25.5", "shots_29.5", "hshots_11.5", "hshots_15.5", "ashots_9.5", "ashots_13.5",
-          "sot_7.5", "sot_9.5", "hsot_3.5", "hsot_5.5", "asot_2.5", "asot_4.5"]
+          "sot_7.5", "sot_9.5", "hsot_3.5", "hsot_5.5", "asot_2.5", "asot_4.5",
+          "fouls_20.5", "fouls_24.5", "fouls_28.5", "hfouls_9.5", "hfouls_12.5", "afouls_9.5", "afouls_12.5"]
           .map((k) => [pickLabel(k), extra.filter((r) => r.k === k)] as [string, typeof extra]).filter(([, g]) => g.length))}
     </>
   );

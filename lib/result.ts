@@ -1,4 +1,4 @@
-import { CODES } from "@/lib/calcul";
+import { CODES, COMBO, comboWin } from "@/lib/calcul";
 
 export const WIN: Record<string, (h: number, a: number) => boolean> = {
   home: (h, a) => h > a, draw: (h, a) => h === a, away: (h, a) => h < a,
@@ -23,6 +23,8 @@ export function itemResult(i: any): boolean | null {
   if (isVoid(f) || f.home_goals == null) return null;
   const [kind, line] = i.pick.split("_");
   if (!line) return WIN[i.pick]?.(f.home_goals, f.away_goals) ?? null;
+  if (kind in COMBO) return comboWin(kind, line, f.home_goals, f.away_goals);
+  if (kind === "ugoals") return f.home_goals + f.away_goals < Number(line);
   if (line.includes("-")) { // interval de goluri, cu tot cu capete
     const first = kind.endsWith("ht"), half = first || kind.endsWith("h2");
     if (half && (f.home_ht == null || f.away_ht == null)) return null;
@@ -31,7 +33,7 @@ export function itemResult(i: any): boolean | null {
     const [from, to] = line.split("-").map(Number);
     return v >= from && v <= to;
   }
-  const one = /^([ha])(corners|cards|shots|sot)$/.exec(kind); // o singură echipă
+  const one = /^([ha])(corners|cards|shots|sot|fouls)$/.exec(kind); // o singură echipă
   if (one) {
     const v = f[(one[1] === "h" ? "home_" : "away_") + one[2]];
     return v == null ? null : v > Number(line);

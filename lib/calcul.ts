@@ -94,13 +94,16 @@ export const LABELS = {
 export function pickLabel(k: string): string {
   const [kind, line] = k.split("_");
   if (!line) return LABELS[k as keyof typeof LABELS] ?? k;
+  if (kind === "ugoals") return `Sub ${line} goluri`;
+  if (kind in COMBO) return `${COMBO[kind]} și ${comboLabel(line)}`;
   if (line.includes("-")) return `${line} goluri${{ hgoals: " gazde", agoals: " oaspeți", ht: " în prima repriză", h2: " în a doua repriză",
     hht: " gazde în prima repriză", aht: " oaspeți în prima repriză", hh2: " gazde în a doua repriză", ah2: " oaspeți în a doua repriză" }[kind] ?? ""}`;
   const what: Record<string, string> = {
     goals: "goluri", ht: "goluri în prima repriză", corners: "cornere", cards: "cartonașe", hcards: "cartonașe gazde", acards: "cartonașe oaspeți",
     hcorners: "cornere gazde", acorners: "cornere oaspeți",
     shots: "șuturi", hshots: "șuturi gazde", ashots: "șuturi oaspeți",
-    sot: "șuturi pe poartă", hsot: "șuturi pe poartă gazde", asot: "șuturi pe poartă oaspeți" };
+    sot: "șuturi pe poartă", hsot: "șuturi pe poartă gazde", asot: "șuturi pe poartă oaspeți",
+    fouls: "faulturi", hfouls: "faulturi gazde", afouls: "faulturi oaspeți" };
   return `Peste ${line} ${what[kind]}`;
 }
 
@@ -152,12 +155,13 @@ export function totals(list: any[], home: number, away: number, kind: "corners" 
 export const SHOT_LINES = {
   shots: { total: [19.5, 21.5, 23.5, 25.5, 27.5, 29.5], team: [7.5, 9.5, 11.5, 13.5, 15.5, 17.5] },
   sot: { total: [5.5, 6.5, 7.5, 8.5, 9.5, 10.5], team: [1.5, 2.5, 3.5, 4.5, 5.5, 6.5] },
+  fouls: { total: [18.5, 20.5, 22.5, 24.5, 26.5, 28.5], team: [8.5, 9.5, 10.5, 11.5, 12.5, 13.5] },
 } as const;
 // cornere pe echipă (totalul are calculul lui, în totals)
 export const CORNER_LINES = { home: [2.5, 3.5, 4.5, 5.5, 6.5], away: [1.5, 2.5, 3.5, 4.5, 5.5] } as const;
 // Cât de mult variază de la meci la meci față de Poisson. Cifrele sunt alese pe 6.000 de meciuri reale.
-const SPREAD = { corners: { total: 1.4, team: 1.4 }, shots: { total: 1.3, team: 1.6 }, sot: { total: 1.1, team: 1.25 } };
-const TEAM_PULL = { shots: 10, sot: 10, corners: 15 }; // cu câte meciuri „de ligă” amestecăm media echipei
+const SPREAD = { corners: { total: 1.4, team: 1.4 }, shots: { total: 1.3, team: 1.6 }, sot: { total: 1.1, team: 1.25 }, fouls: { total: 1.3, team: 1.2 } };
+const TEAM_PULL = { shots: 10, sot: 10, corners: 15, fouls: 8 }; // cu câte meciuri „de ligă” amestecăm media echipei
 
 // distribuția binomială negativă cu media mu și varianța spread * mu
 function spreadDist(mu: number, spread: number, max: number) {
@@ -166,13 +170,14 @@ function spreadDist(mu: number, spread: number, max: number) {
   return p;
 }
 type Lines = { line: number; p: number; own: number; league: number; avg: number; mean: number }[];
-export function shotLines(all: any[], home: number, away: number, kind: "shots" | "sot"): { total: Lines; home: Lines; away: Lines } | null {
+export type ShotKind = keyof typeof SHOT_LINES;
+export function shotLines(all: any[], home: number, away: number, kind: ShotKind): { total: Lines; home: Lines; away: Lines } | null {
   return perTeam(all, home, away, kind, { total: SHOT_LINES[kind].total, home: SHOT_LINES[kind].team, away: SHOT_LINES[kind].team });
 }
 export const cornerLines = (all: any[], home: number, away: number) => perTeam(all, home, away, "corners", { total: [], ...CORNER_LINES });
-function perTeam(all: any[], home: number, away: number, kind: "shots" | "sot" | "corners", want: Record<"total" | "home" | "away", readonly number[]>) {
+function perTeam(all: any[], home: number, away: number, kind: ShotKind | "corners", want: Record<"total" | "home" | "away", readonly number[]>) {
   const list = all.filter((m) => m["home_" + kind] != null && m["away_" + kind] != null
-    && (kind === "corners" ? m.home_corners + m.away_corners > 0 : m.home_shots + m.away_shots > 0));
+    && (kind === "corners" || kind === "fouls" ? m["home_" + kind] + m["away_" + kind] > 0 : m.home_shots + m.away_shots > 0));
   const pull = TEAM_PULL[kind];
   if (list.length < 40) return null;
   const H = list.map((m) => m["home_" + kind] as number), A = list.map((m) => m["away_" + kind] as number);
@@ -197,6 +202,37 @@ function perTeam(all: any[], home: number, away: number, kind: "shots" | "sot" |
 
 // pronosticurile care se pot alege din listă (rezultatul vine automat)
 const lines = (k: string, list: number[]) => list.map((l) => `${k}_${l}`);
+// Rezultat și goluri, împreună: "dc1x_u4.5" = 1X și sub 4.5 goluri, "dc1x_2-4" = 1X și 2-4 goluri.
+// 1X / X2 cu peste 1.5 au rămas pe codurile lor vechi: dc1xo, dcx2o
+export const COMBO: Record<string, string> = { dc1x: "1X", dcx2: "X2", dc12: "12", home: "1", away: "2" };
+export const COMBO_LINES = ["o1.5", "o2.5", "o3.5", "u2.5", "u3.5", "u4.5", "1-3", "1-4", "2-4", "2-5"];
+export const comboLabel = (line: string) => line[0] === "o" ? `peste ${line.slice(1)} goluri`
+  : line[0] === "u" ? `sub ${line.slice(1)} goluri` : `${line} goluri`;
+export const comboCode = (kind: string, line: string) => line === "o1.5" && (kind === "dc1x" || kind === "dcx2") ? kind + "o" : `${kind}_${line}`;
+export const UNDER = [1.5, 2.5, 3.5, 4.5];
+// fără egal nu există 0-0, deci „1-4” ar fi același lucru cu „sub 4.5”
+export const comboLines = (kind: string) => COMBO_LINES.filter((l) => kind === "dc1x" || kind === "dcx2" || l[0] !== "1");
+const COMBO_CODES = Object.keys(COMBO).flatMap((k) => comboLines(k).map((l) => comboCode(k, l))).filter((c) => c.includes("_"));
+
+export function comboWin(kind: string, line: string, h: number, a: number) {
+  const res = { dc1x: h >= a, dcx2: h <= a, dc12: h !== a, home: h > a, away: h < a }[kind], t = h + a;
+  if (line[0] === "o") return !!res && t > Number(line.slice(1));
+  if (line[0] === "u") return !!res && t < Number(line.slice(1));
+  const [from, to] = line.split("-").map(Number);
+  return !!res && t >= from && t <= to;
+}
+// procentul oricărui pronostic de goluri, din mediile meciului
+export function pickPct(pred: any, code: string): number | null {
+  if (pred?.[code] != null) return pred[code];
+  if (pred?.lh == null || pred.la == null) return null;
+  const [kind, line] = code.split("_");
+  if (kind === "ugoals") return pct(poisson(pred.lh + pred.la, Math.floor(Number(line))).reduce((s, x) => s + x, 0));
+  if (!(kind in COMBO) || !COMBO_LINES.includes(line)) return rangePct(pred, code);
+  const h = poisson(pred.lh, 12), a = poisson(pred.la, 12);
+  let win = 0, all = 0;
+  h.forEach((x, i) => a.forEach((y, j) => { all += x * y; if (comboWin(kind, line, i, j)) win += x * y; }));
+  return pct(win / all);
+}
 // Intervale de goluri: "goals_2-4" = între 2 și 4 goluri, cu tot cu capete
 export const RANGES: Record<string, string[]> = {
   goals: ["0-2", "0-3", "1-2", "1-3", "1-4", "2-3", "2-4", "2-5", "3-4", "3-5", "3-6", "4-6"],
@@ -218,11 +254,11 @@ export function rangePct(pred: any, code: string): number | null {
   return pct(poisson(rangeMean(pred, kind), to).slice(from).reduce((s, x) => s + x, 0));
 }
 export const CODES: string[] = [
-  ...lines("goals", [0.5, 1.5, 2.5, 3.5, 4.5]), ...Object.keys(LABELS),
+  ...lines("goals", [0.5, 1.5, 2.5, 3.5, 4.5]), ...lines("ugoals", UNDER), ...Object.keys(LABELS),
   ...lines("corners", [7.5, 8.5, 9.5, 10.5, 11.5, 12.5]), ...lines("cards", [2.5, 3.5, 4.5, 5.5, 6.5]),
   ...lines("hcorners", [...CORNER_LINES.home]), ...lines("acorners", [...CORNER_LINES.away]),
-  "hcards_1.5", "acards_1.5", ...RANGE_CODES,
-  ...(["shots", "sot"] as const).flatMap((k) => [...lines(k, [...SHOT_LINES[k].total]), ...lines("h" + k, [...SHOT_LINES[k].team]), ...lines("a" + k, [...SHOT_LINES[k].team])]),
+  "hcards_1.5", "acards_1.5", ...RANGE_CODES, ...COMBO_CODES,
+  ...(["shots", "sot", "fouls"] as const).flatMap((k) => [...lines(k, [...SHOT_LINES[k].total]), ...lines("h" + k, [...SHOT_LINES[k].team]), ...lines("a" + k, [...SHOT_LINES[k].team])]),
 ];
 // în listă nu arătăm de două ori același pronostic (goals_2.5 = over25); cele vechi se validează în continuare
 export const PICK_LIST = CODES.filter((c) => !["goals_1.5", "goals_2.5", "goals_3.5"].includes(c));

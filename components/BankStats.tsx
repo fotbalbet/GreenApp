@@ -2,9 +2,9 @@
 import { lei, month, period, type Move, type Period } from "@/lib/bank";
 import { itemResult } from "@/lib/result";
 
-const kind = (p: string) => p.includes("corners") ? "Cornere" : p.includes("cards") ? "Cartonașe" : /shots|sot/.test(p) ? "Șuturi"
+const kind = (p: string) => p.includes("corners") ? "Cornere" : p.includes("cards") ? "Cartonașe" : /shots|sot/.test(p) ? "Șuturi" : p.includes("fouls") ? "Faulturi"
   : ["home", "draw", "away", "dc1x", "dcx2", "dc12", "dc1xo", "dcx2o"].includes(p) ? "1X2" : "Goluri";
-const KINDS = ["Goluri", "1X2", "Cornere", "Cartonașe", "Șuturi"];
+const KINDS = ["Goluri", "1X2", "Cornere", "Cartonașe", "Șuturi", "Faulturi"];
 export const periodName = (k: string, short = false) => k.length !== 7 ? k || "tot" : new Date(k + "-15T12:00:00Z").toLocaleDateString("ro-RO",
   { timeZone: "UTC", month: short ? "short" : "long", ...(short ? {} : { year: "numeric" }) });
 const sign = (x: number) => (x > 0 ? "+" : "") + lei(x);

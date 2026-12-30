@@ -64,10 +64,10 @@ export async function GET(req: Request) {
       }
     }
 
-    // Cornere, cartonașe, șuturi: până la 1000 de meciuri la o rulare, câte 20 într-o singură cerere
+    // Cornere, cartonașe, șuturi, faulturi: până la 1000 de meciuri la o rulare, câte 20 într-o singură cerere
     const { data: pending, error } = await db.from("fixtures")
       .select("id, kickoff")
-      .in("status", ["FT", "AET", "PEN"]).eq("sot_synced", false)
+      .in("status", ["FT", "AET", "PEN"]).eq("fouls_synced", false)
       .not("league_id", "in", "(43,50,51)") // National League nu are statistici
       .order("kickoff", { ascending: false }).limit(1000);
     check({ error });
@@ -79,7 +79,7 @@ export async function GET(req: Request) {
         if (!row) {
           if (Date.now() - Date.parse(f.kickoff) < 3 * 864e5) return; // pot apărea mai târziu; la meciurile vechi renunțăm
         }
-        check(await db.from("fixtures").update(row ?? { stats_synced: true, sot_synced: true }).eq("id", f.id));
+        check(await db.from("fixtures").update(row ?? { stats_synced: true, sot_synced: true, fouls_synced: true }).eq("id", f.id));
         if (row) stats++;
       }));
     }

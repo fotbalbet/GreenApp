@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import PauseGate from "@/components/Pause";
 import DayNav from "@/components/DayNav";
 import { Logo } from "@/components/fav";
+import AddPick, { readDraft, saveDraft, type Pick } from "@/components/AddPick";
 import LiveOdds from "@/components/LiveOdds";
 import MachetaDraft from "@/components/MachetaDraft";
 import { sb } from "@/lib/client";
 import { pickOutcome } from "@/lib/result";
-import { pickLabel, CODES, PICK_LIST, rangePct } from "@/lib/calcul";
+import { pickLabel, CODES, PICK_LIST, pickPct } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
 import { dayKey } from "@/lib/db";
 import { addDays } from "@/lib/game";
@@ -62,11 +64,17 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
 
   if (live && logged === false) return <p><Link href="/login"><b>Intră în cont ca să vezi recomandările live</b></Link></p>;
 
+  // ce se poate pune pe biletul fiecăruia: meci neînceput, pronostic din listă, cu procent
+  const toPick = (x: any): Pick | null => {
+    const m = x.fixtures, p = x.probability ?? pickPct(m.pred, x.pick);
+    return !live && m.status === "NS" && Date.parse(m.kickoff) > Date.now() && CODES.includes(x.pick) && x.result !== "void" && p != null
+      ? { fixture_id: m.id, pick: x.pick, probability: Number(p), name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff } : null;
+  };
   const card = (x: any) => {
     const m = x.fixtures;
     const coded = CODES.includes(x.pick);
     // la pronosticurile din listă rezultatul vine din scor; manual se poate doar anula
-    const r = pickOutcome(x), on = isLive(m), p = x.probability != null ? Number(x.probability) : m.pred?.[x.pick];
+    const r = pickOutcome(x), on = isLive(m), p = x.probability != null ? Number(x.probability) : (pickPct(m.pred, x.pick) ?? undefined), mine = toPick(x);
     const side = (id: number, name: string) => <span><Logo type="teams" id={id} size={46} />{name}</span>;
     return (
       <div className="box pcard" key={x.id}>
@@ -82,6 +90,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
             {x.odds && <span><small>Cotă</small><b>{Number(x.odds).toFixed(2)}</b></span>}</div>
           {x.note && <p>{x.note}</p>}
         </Link>
+        {mine && <div className="row"><AddPick pick={mine} label="+ Pune pe biletul meu" /></div>}
         {live && on && <div style={{ padding: "0 12px 10px" }}>
           {m.live_stats && Object.entries(m.live_stats).map(([k, v]: any) => <small key={k} style={{ display: "block" }}>{k}: {v[0]} – {v[1]}</small>)}
           <LiveOdds m={m} />
@@ -111,6 +120,8 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
   const days = [...new Set(rows.map((x) => dayKey(x.created_at)))].sort().reverse();
   const current = days.includes(day) ? day : days[0];
   const shown = live ? rows : rows.filter((x) => dayKey(x.created_at) === current);
+  // o singură selecție pe meci
+  const addable = shown.map(toPick).filter((p, i, l): p is Pick => !!p && l.findIndex((y) => y?.fixture_id === p.fixture_id) === i);
   const tally = (l: any[]) => {
     const done = l.filter((x) => ["won", "lost"].includes(pickOutcome(x))), won = done.filter((x) => pickOutcome(x) === "won"), priced = done.filter((x) => x.odds);
     return { won: won.length, lost: done.length - won.length, done: done.length, open: l.filter((x) => pickOutcome(x) === "open").length,
@@ -137,6 +148,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
         {shown.length > 0 && <div className="tally" style={{ marginTop: 0 }}>
           <span><b>{shown.length} {shown.length === 1 ? "meci" : "meciuri"}</b>{t.open > 0 && <small>{t.open} în așteptare</small>}</span>
           <em className="ok">✓ {t.won}</em><em className="no">✕ {t.lost}</em></div>}
+        {addable.length > 1 && <AddAll picks={addable} />}
         {week.done > 0 && <div className="tally" style={{ marginTop: 0 }}>
           <span><b>Ultimele 7 zile: {week.won} din {week.done}</b>
             <small>{week.done < 30 ? "Încă puține meciuri, norocul contează mult. " : ""}{week.priced > 0 && `Cu 1 leu pe fiecare: ${week.gain > 0 ? "+" : ""}${week.gain.toFixed(2)} lei`}</small></span>
@@ -179,11 +191,22 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
         <button onClick={async () => {
           if (!f.fixture || !f.pick.trim()) return setMsg("Alege meciul și pronosticul.");
           await run(sb.from("admin_picks").insert({ section, fixture_id: Number(f.fixture), pick: f.pick.trim(),
-            odds: Number(f.odds.replace(",", ".")) || null, probability: ((pred) => pred?.[f.pick] ?? rangePct(pred, f.pick))(matches.find((m) => m.id === Number(f.fixture))?.pred), note: f.note || null, main: f.main }));
+            odds: Number(f.odds.replace(",", ".")) || null, probability: pickPct(matches.find((m) => m.id === Number(f.fixture))?.pred, f.pick), note: f.note || null, main: f.main }));
           setF({ fixture: "", pick: "", odds: "", note: "", main: false });
         }}>Publică</button>
       </>}
       <p>{msg}</p>
     </div>
   );
+}
+
+function AddAll({ picks }: { picks: Pick[] }) {
+  const [done, setDone] = useState(false);
+  const add = () => {
+    const rest = readDraft().filter((x) => !picks.some((p) => p.fixture_id === x.fixture_id));
+    if (rest.length && !confirm(`Mai ai ${rest.length} ${rest.length === 1 ? "meci" : "meciuri"} pe bilet. Le adaugi și pe acestea lângă?`)) return;
+    saveDraft([...rest, ...picks]); setDone(true);
+  };
+  return <PauseGate>{done ? <Link href="/bilete" className="card"><b>✓ Sunt pe biletul tău. Vezi biletul ›</b></Link>
+    : <button onClick={add}>+ Pune toate cele {picks.length} pe biletul meu</button>}</PauseGate>;
 }

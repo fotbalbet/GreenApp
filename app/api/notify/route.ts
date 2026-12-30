@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     const f = i.fixtures, age = now - Date.parse(f.kickoff);
     const [kind, line] = i.pick.split("_");
     const missing = f.home_goals === null || (line && (
-      (/corners|cards|shots|sot/.test(kind) && !f.stats_synced) || (kind.includes("sot") && !f.sot_synced) || (/(ht|h2)$/.test(kind) && f.home_ht === null)));
+      (/corners|cards|shots|sot|fouls/.test(kind) && !f.stats_synced) || (kind.includes("sot") && !f.sot_synced) || (/(ht|h2)$/.test(kind) && f.home_ht === null)));
     return missing && age > 105 * 6e4 && age < 2 * 864e5;
   }).map((i) => i.fixture_id))].slice(0, 100);
   for (let n = 0; n < due.length; n += 20) {

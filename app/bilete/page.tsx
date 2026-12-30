@@ -13,6 +13,7 @@ import { isLive, minute } from "@/lib/live";
 import { itemResult, isVoid, needsOdds, result } from "@/lib/result";
 
 const chance = (d: Pick[]) => (d.reduce((s, x) => s * (x.probability / 100), 1) * 100).toFixed(1);
+const when = (d: string) => new Date(d).toLocaleString("ro-RO", { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const mark = (i: any) => {
   if (isVoid(i.fixtures)) return "anulat";
   const r = itemResult(i);
@@ -33,6 +34,7 @@ function Tickets() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [logged, setLogged] = useState(false);
   const [auto, setAuto] = useState(false);
+  const [hours, setHours] = useState(0); // 0 = doar azi
   const [msg, setMsg] = useState("");
   const [tab, setTab] = useState("open");
   const [date, setDate] = useState("");
@@ -59,16 +61,17 @@ function Tickets() {
   async function generate(n: number) {
     setMsg("Se generează...");
     try {
-      const list: Pick[] = await (await fetch("/api/auto")).json();
-      const pool = list.filter((x) => Date.parse(x.kickoff) > Date.now());
-      // amestecă Top 15, apoi ia n meciuri
+      const list: Pick[] = await (await fetch(`/api/auto?h=${hours}`)).json();
+      // cele mai mari procente, amestecate, apoi n dintre ele
+      const pool = list.filter((x) => Date.parse(x.kickoff) > Date.now()).slice(0, Math.max(15, n + 5));
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
       }
       const free = pool.slice(0, n);
       set(free, true);
-      setMsg(free.length ? "" : "Nu sunt destule meciuri în următoarele 48 de ore.");
+      const more = hours < 168 ? " Alege o perioadă mai lungă." : "";
+      setMsg(free.length >= n ? "" : free.length ? `Am găsit doar ${free.length} ${free.length === 1 ? "meci" : "meciuri"} în perioada aleasă.${more}` : `Nu sunt meciuri în perioada aleasă.${more}`);
     } catch { setMsg("Nu am putut genera biletul. Încearcă din nou."); }
   }
 
@@ -99,6 +102,9 @@ function Tickets() {
   return (
     <>
       <h2>Generează automat</h2>
+      <div className="tabs" style={{ background: "var(--card)", marginBottom: 8 }}>
+        {([[0, "Azi"], [48, "48h"], [72, "72h"], [168, "7 zile"]] as const).map(([h, n]) => <button key={h} aria-pressed={hours === h} onClick={() => setHours(h)}>{n}</button>)}
+      </div>
       <div className="days">
         {[3, 5, 8, 10, 12, 15].map((n) => <button key={n} onClick={() => generate(n)}>{n} meciuri</button>)}
       </div>
@@ -107,7 +113,7 @@ function Tickets() {
       <div className="box">
         {[...draft].sort((a, b) => b.probability - a.probability).map((x) => (
           <div className="row" key={x.fixture_id}>
-            <span className="teams">{x.name}<br /><small>{label(x.pick)}</small> <b className="pct">{x.probability}%</b>
+            <span className="teams">{x.name}<br /><small>{when(x.kickoff)} · {label(x.pick)}</small> <b className="pct">{x.probability}%</b>
               {draft.length > 1 && <><br /><small className="hint">Fără el, ies toate: {pct(together(draft.filter((y) => y !== x)))}</small></>}</span>
             <button onClick={() => set(draft.filter((y) => y !== x), auto)}>✕</button>
           </div>

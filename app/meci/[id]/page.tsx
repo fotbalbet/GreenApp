@@ -8,17 +8,27 @@ import Standings from "@/components/Standings";
 import MatchExtra from "@/components/MatchExtra";
 import BestPick from "@/components/BestPick";
 import AddPick from "@/components/AddPick";
+import Combos from "@/components/Combos";
 import GoalRanges from "@/components/GoalRanges";
 import Why from "@/components/Why";
 import Ask from "@/components/Ask";
+import type { Slug } from "@/lib/lessons";
 import { itemResult } from "@/lib/result";
-import { train, predict, totals, teamCards, shotLines, cornerLines, LABELS } from "@/lib/calcul";
+import { train, predict, totals, teamCards, shotLines, cornerLines, pickPct, UNDER, LABELS } from "@/lib/calcul";
 
 export const dynamic = "force-dynamic";
 
 const Row = ({ a, b }: { a: string; b: string }) => (
   <div className="row"><span>{a}</span><b>{b}</b></div>
 );
+
+// ordinea pronosticurilor: rezultat, șansă dublă, marchează echipele, ambele marchează, apoi golurile
+const GROUPS: [string, (keyof typeof LABELS)[], Slug?][] = [
+  ["Rezultat final", ["home", "draw", "away"], "ce-inseamna-70"],
+  ["Șansă dublă", ["dc1x", "dcx2", "dc12"]],
+  ["Marchează echipele", ["homescores", "awayscores", "home2", "away2"]],
+  ["Ambele marchează", ["gg", "ggor25", "ggand25"], "intervale-goluri"],
+];
 
 export default async function Match({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
@@ -37,12 +47,13 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   ] as const;
   const codes: Record<string, string> = {
     "Cornere": "corners", "Cartonașe": "cards", "Cartonașe gazde": "hcards", "Cartonașe oaspeți": "acards" };
-  const shots = ([["shots", "Șuturi"], ["sot", "Șuturi pe poartă"]] as const).map(([kind, title]) => {
+  const shots = ([["shots", "Șuturi"], ["sot", "Șuturi pe poartă"], ["fouls", "Faulturi"]] as const).map(([kind, title]) => {
     const x = shotLines(past, m.home_id, m.away_id, kind);
     return { kind, title, groups: x && ([["", "Total", x.total], ["h", m.home_name, x.home], ["a", m.away_name, x.away]] as const) };
   });
   const tc = cornerLines(past, m.home_id, m.away_id);
-  const folds = [{ kind: "corners", title: "Cornere pe echipe", groups: tc && ([["h", m.home_name, tc.home], ["a", m.away_name, tc.away]] as const) }, ...shots];
+  const teamCorners = { kind: "corners", title: "Cornere pe echipe", groups: tc && ([["h", m.home_name, tc.home], ["a", m.away_name, tc.away]] as const) };
+  const folds = [teamCorners, ...shots];
   // toate pronosticurile posibile, cel mai mare procent primul (fără șuturi: pragurile lor mici ar fi mereu primele)
   const best = [
     ...(p && !p.lowData ? Object.keys(LABELS).map((k) => ({ pick: k, p: p[k as keyof typeof LABELS] })) : []),
@@ -55,6 +66,31 @@ export default async function Match({ params }: { params: Promise<{ id: string }
     const r = itemResult({ pick, fixtures: m });
     return r === null ? "" : r ? " ✅" : " ❌";
   };
+
+  const plus = (pick: string, probability: number) => m.status === "NS" && <AddPick pick={{ fixture_id: m.id, pick, probability,
+    name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />;
+  const pickRow = (pick: string, label: string, v: number) => (
+    <div className="row" key={pick}><span className="teams">{label}</span><b>{v}%{mark(pick)}</b>{plus(pick, v)}</div>
+  );
+  // cornere și cartonașe: totalul, apoi pe echipă
+  const section = (title: string, parts: [string, string][]) => {
+    const rows = parts.flatMap(([key, team]) => (extra.find(([t]) => t === key)![1] ?? []).map((x) => pickRow(`${codes[key]}_${x.line}`, `Peste ${x.line}${team}`, x.p)));
+    return <section><h2>{title} <Ask to="cornere-cartonase" /></h2>
+      <div className="box">{rows.length ? rows : <Row a="Date insuficiente momentan" b="" />}</div></section>;
+  };
+  const fold = ({ kind, title, groups }: (typeof folds)[number]) => (
+    <details className="fold" key={kind}>
+      <summary><span><b>{title}</b><small>{!groups ? "Date insuficiente momentan" : kind === "corners" ? `Gazdele cam ${groups[0][2][0].avg.toFixed(1)}, oaspeții cam ${groups[1][2][0].avg.toFixed(1)}`
+        : `Ne așteptăm la cam ${groups[0][2][0].avg.toFixed(1)} în total`}</small></span></summary>
+      {groups?.map(([side, name, lines]) => (
+        <section key={side}>
+          <h3>{name}{side && `, cam ${lines[0].avg.toFixed(1)}`}</h3>
+          {lines.map((x) => pickRow(`${side}${kind}_${x.line}`, `Peste ${x.line}`, x.p))}
+        </section>
+      ))}
+      {groups && <small className="hint" style={{ padding: "0 12px 12px" }}>{kind === "corners" ? "Contează cornerele executate în tot meciul." : `Agențiile pot număra ${kind === "fouls" ? "faulturile" : "șuturile"} puțin diferit.`}</small>}
+    </details>
+  );
 
   return (
     <>
@@ -79,60 +115,39 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         lines={Object.fromEntries([...extra.flatMap(([title, l]) => l ? l.map((x) => [`${codes[title]}_${x.line}`, x]) : []),
           ...folds.flatMap((s) => s.groups ? s.groups.flatMap(([side, , l]) => l.map((x) => [`${side}${s.kind}_${x.line}`, x])) : [])])} />
 
-      <h2>Goluri și rezultat{p?.lowData ? " (puține date, orientativ)" : ""} <Ask to="ce-inseamna-70" /></h2>
-      <div className="box">
-        {p ? Object.entries(LABELS).map(([k, label]) => (
-          <div className="row" key={k}>
-            <span className="teams">{label}</span>
-            <b>{p[k as keyof typeof LABELS]}%{mark(k)}</b>
-            {m.status === "NS" && <AddPick pick={{ fixture_id: m.id, pick: k, probability: p[k as keyof typeof LABELS],
-              name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
-          </div>
-        ))
-           : <Row a="Date insuficiente" b="" />}
-      </div>
-
-      {p && <GoalRanges m={{ id: m.id, status: m.status, kickoff: m.kickoff, home_name: m.home_name, away_name: m.away_name,
-        home_goals: m.home_goals, away_goals: m.away_goals, home_ht: m.home_ht, away_ht: m.away_ht }} p={{ lh: p.lh, la: p.la }} />}
-
-      {extra.map(([title, lines]) => (
-        <section key={title}>
-          <h2>{title}{(title === "Cornere" || title === "Cartonașe") && <> <Ask to="cornere-cartonase" /></>}</h2>
-          <div className="box">
-            {lines ? lines.map((x) => (
-              <div className="row" key={x.line}>
-                <span className="teams">Peste {x.line}</span>
-                <b>{x.p}%{mark(`${codes[title]}_${x.line}`)}</b>
-                {m.status === "NS" && <AddPick pick={{ fixture_id: m.id,
-                  pick: `${codes[title]}_${x.line}`, probability: x.p,
-                  name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
-              </div>
-            ))
-                   : <Row a="Date insuficiente momentan" b="" />}
-          </div>
-        </section>
-      ))}
-
-      {folds.map(({ kind, title, groups }) => (
-        <details className="fold" key={kind}>
-          <summary><span><b>{title}</b><small>{!groups ? "Date insuficiente momentan" : kind === "corners" ? `Gazdele cam ${groups[0][2][0].avg.toFixed(1)}, oaspeții cam ${groups[1][2][0].avg.toFixed(1)}`
-            : `Ne așteptăm la cam ${groups[0][2][0].avg.toFixed(1)} în total`}</small></span></summary>
-          {groups?.map(([side, name, lines]) => (
-            <section key={side}>
-              <h3>{name}{side && `, cam ${lines[0].avg.toFixed(1)}`}</h3>
-              {lines.map((x) => (
-                <div className="row" key={x.line}>
-                  <span className="teams">Peste {x.line}</span>
-                  <b>{x.p}%{mark(`${side}${kind}_${x.line}`)}</b>
-                  {m.status === "NS" && <AddPick pick={{ fixture_id: m.id, pick: `${side}${kind}_${x.line}`, probability: x.p,
-                    name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }} />}
-                </div>
-              ))}
-            </section>
+      {!p && <><h2>Goluri și rezultat</h2><div className="box"><Row a="Date insuficiente" b="" /></div></>}
+      {p && <>
+        {p.lowData && <p className="hint">Puține date la aceste echipe: procentele de goluri și rezultat sunt orientative.</p>}
+        {GROUPS.map(([title, keys, ask]) => (
+          <section key={title}>
+            <h2>{title}{ask && <> <Ask to={ask} /></>}</h2>
+            <div className="box">{keys.map((k) => pickRow(k, LABELS[k], p[k]))}</div>
+          </section>
+        ))}
+        <h2>Total goluri</h2>
+        <div className="box">
+          {UNDER.map((l) => (
+            <div className="ou" key={l}>
+              <b>{l}</b>
+              {[["Peste", l === 4.5 ? "goals_4.5" : `over${l * 10}`], ["Sub", `ugoals_${l}`]].map(([word, k]) => { const v = pickPct(p, k)!; return (
+                <span key={k}><span><small>{word}</small>{v}%{mark(k)}</span>{plus(k, v)}</span>
+              ); })}
+            </div>
           ))}
-          {groups && <small className="hint" style={{ padding: "0 12px 12px" }}>{kind === "corners" ? "Contează cornerele executate în tot meciul." : "Agențiile pot număra șuturile puțin diferit."}</small>}
-        </details>
-      ))}
+        </div>
+        <h2>Goluri în prima repriză <Ask to="prima-repriza" /></h2>
+        <div className="box">{(["ht_0.5", "ht_1.5"] as const).map((k) => pickRow(k, `Peste ${k.slice(3)}`, p[k]))}</div>
+        <GoalRanges m={{ id: m.id, status: m.status, kickoff: m.kickoff, home_name: m.home_name, away_name: m.away_name,
+          home_goals: m.home_goals, away_goals: m.away_goals, home_ht: m.home_ht, away_ht: m.away_ht }} p={{ lh: p.lh, la: p.la }} />
+        <Combos m={{ id: m.id, status: m.status, kickoff: m.kickoff, home_name: m.home_name, away_name: m.away_name,
+          home_goals: m.home_goals, away_goals: m.away_goals }} p={{ lh: p.lh, la: p.la }} />
+      </>}
+
+      {section("Cornere", [["Cornere", ""]])}
+      {fold(teamCorners)}
+      {section("Cartonașe", [["Cartonașe", ""], ["Cartonașe gazde", ` ${m.home_name}`], ["Cartonașe oaspeți", ` ${m.away_name}`]])}
+      <h2>Șuturi și faulturi</h2>
+      {shots.map(fold)}
 
       <MatchExtra m={m} />
       <TeamStats m={m} past={past} />

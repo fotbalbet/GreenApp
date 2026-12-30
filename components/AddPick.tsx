@@ -16,7 +16,8 @@ export const saveDraft = (d: Pick[]) => {
 };
 
 // + pune pronosticul pe bilet; adminul alege între bilet și Macheta
-export default function AddPick({ pick }: { pick: Pick }) {
+// cu label: buton cu text, direct pe bilet; a doua apăsare îl scoate
+export default function AddPick({ pick, label }: { pick: Pick; label?: string }) {
   const { admin, list, specials } = useDrafts();
   const [ticket, setTicket] = useState(false);
   const [open, setOpen] = useState(false);
@@ -30,6 +31,12 @@ export default function AddPick({ pick }: { pick: Pick }) {
   // o singură selecție pe meci
   const toTicket = () => saveDraft([...readDraft().filter((x) => x.fixture_id !== pick.fixture_id), pick]);
   const on = ticket || list.some(same) || specials.some((s) => s.special_items.some(same));
+  if (label) return (
+    <PauseGate>
+      <button className={ticket ? "main" : ""} aria-pressed={ticket} style={{ flex: 1 }}
+        onClick={() => ticket ? saveDraft(readDraft().filter((x) => !same(x))) : toTicket()}>{ticket ? "✓ E pe biletul tău" : label}</button>
+    </PauseGate>
+  );
   return (
     <PauseGate>
       <button aria-label={on ? "Ales" : "Adaugă"} className={on ? "main" : ""} onClick={() => admin ? setOpen(true) : toTicket()}>{on ? "✓" : "+"}</button>

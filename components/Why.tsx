@@ -71,8 +71,8 @@ export default function Why({ first, home, away, goals, lines }:
     );
   }
   function lineSteps(l: Line) {
-    const what = pick.includes("sot") ? "șuturi pe poartă" : pick.includes("shots") ? "șuturi" : pick.includes("corners") ? "cornere" : "cartonașe";
-    const team = /^h(corners|cards|shots|sot)/.test(pick) ? home : /^a(corners|cards|shots|sot)/.test(pick) ? away : null;
+    const what = pick.includes("fouls") ? "faulturi" : pick.includes("sot") ? "șuturi pe poartă" : pick.includes("shots") ? "șuturi" : pick.includes("corners") ? "cornere" : "cartonașe";
+    const team = /^h(corners|cards|shots|sot|fouls)/.test(pick) ? home : /^a(corners|cards|shots|sot|fouls)/.test(pick) ? away : null;
     return (
       <>
         <li><b>Ce spun echipele.</b> După ultimele lor meciuri (cel mult 15 fiecare), ne așteptăm în medie la {nr(l.avg)} {what}

@@ -314,3 +314,6 @@ em.ok,.pcard em.ok{background:#25e06b26;color:var(--top)}em.no,.pcard em.no{back
 .sitem{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .sitem>span:first-child{min-width:0}.sitem small{display:block;color:var(--mut);margin-top:2px}.sitem small b{font-weight:700}
 .sheet{max-height:86dvh;overflow-y:auto}
+/* total goluri: peste și sub pe același rând */
+.ou{display:grid;grid-template-columns:34px 1fr 1fr;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.ou>span{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;font-weight:700}.ou small{display:block;color:var(--mut);font-weight:400}
