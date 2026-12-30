@@ -346,3 +346,11 @@ em.ok,.pcard em.ok{background:#25e06b26;color:var(--top)}em.no,.pcard em.no{back
 .find .on{border-color:var(--top);color:var(--top)}
 .thin{display:flex;align-items:center;gap:8px;padding:9px 2px 0;font-size:13px;color:var(--mut)}
 .thin b{color:var(--ink);white-space:nowrap}.thin span{flex:1;min-width:0;text-align:right}.thin em{padding:2px 8px;font-size:13px}
+
+/* echipele, sus pe pagina meciului */
+.versus{display:grid;grid-template-columns:auto minmax(0,auto) auto;justify-content:center;align-items:center;gap:14px;margin:14px 0 8px}
+.versus h1{margin:0;font-size:clamp(22px,6.4vw,30px);line-height:1.15;text-align:center;text-wrap:balance;overflow-wrap:anywhere}
+.tstar{display:grid;justify-items:center;gap:2px;padding:4px;border:0;background:none;touch-action:manipulation}
+.tstar .crest{margin:0!important;border-radius:9px;padding:4px}
+.tstar span{font-size:20px;line-height:1;color:var(--mut)}.tstar[aria-pressed=true] span{color:var(--top)}
+.when{text-align:center;margin:0 0 14px}

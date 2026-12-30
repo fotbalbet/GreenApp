@@ -99,15 +99,15 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       <div className="jump-top" />
       <Jump items={[...(p ? [["s-rezultat", "Rezultat"], ["s-marcheaza", "Marchează"], ["s-goluri", "Goluri"]] as [string, string][] : []),
         ["s-cornere", "Cornere"], ["s-cartonase", "Cartonașe"], ["s-suturi", "Șuturi"], ["s-statistici", "Statistici"]]} />
-      <h1>{m.home_name} – {m.away_name}</h1>
-      <div className="days">
+      <div className="versus">
         <TeamStar id={m.home_id} name={m.home_name} />
+        <h1>{m.home_name}&nbsp;– {m.away_name}</h1>
         <TeamStar id={m.away_id} name={m.away_name} />
       </div>
-      <p>{dayKey(m.kickoff).split("-").reverse().join(".")}, {hour(m.kickoff)}
+      <p className="when">{dayKey(m.kickoff).split("-").reverse().join(".")}, {hour(m.kickoff)}
         {m.home_goals !== null && ` · ${m.home_goals}-${m.away_goals}`}</p>
 
-      {isLive(m) && <p style={{ color: "var(--red)", fontWeight: 700, fontSize: 22 }}>
+      {isLive(m) && <p className="when" style={{ color: "var(--red)", fontWeight: 700, fontSize: 22 }}>
         {minute(m)} · {m.live_home}-{m.live_away}</p>}
       <LiveRefresh />
 

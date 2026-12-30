@@ -54,11 +54,13 @@ export function useFav() {
   return { fav, toggle };
 }
 
+// sigla cu steluță, pe pagina meciului
 export function TeamStar({ id, name }: { id: number; name: string }) {
-  const { fav, toggle } = useFav();
+  const { fav, toggle } = useFav(), on = fav.teams.includes(id);
   return (
-    <button onClick={() => toggle("teams", id)}>
-      {fav.teams.includes(id) ? "★" : "☆"} <Logo type="teams" id={id} />{name}
+    <button className="tstar" aria-pressed={on} aria-label={`${name}: echipă favorită`} title={on ? `Scoate ${name} de la favorite` : `Adaugă ${name} la favorite`}
+      onClick={() => toggle("teams", id)}>
+      <Logo type="teams" id={id} size={48} /><span aria-hidden="true">{on ? "★" : "☆"}</span>
     </button>
   );
 }
