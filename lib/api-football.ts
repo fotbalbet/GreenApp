@@ -42,11 +42,25 @@ export function statsRow(f: any): Record<string, number | boolean | null> | null
   // 0-0 la șuturi înseamnă că lipsesc datele, nu că nu s-a tras deloc
   const shots = [stat(home, "Total Shots"), stat(away, "Total Shots")], has = shots[0] + shots[1] > 0;
   const known = [home, away].some((t) => t.statistics.some((x: any) => x.type === "Shots on Goal" && x.value !== null));
+  // la fel la cornere: 0-0 apare doar când lipsesc datele
+  const corners = [stat(home, "Corner Kicks"), stat(away, "Corner Kicks")], hasCorners = corners[0] + corners[1] > 0;
   return {
-    home_corners: stat(home, "Corner Kicks"), away_corners: stat(away, "Corner Kicks"),
+    home_corners: hasCorners ? corners[0] : null, away_corners: hasCorners ? corners[1] : null,
     home_cards: cards(home), away_cards: cards(away),
     home_shots: has ? shots[0] : null, away_shots: has ? shots[1] : null,
     home_sot: has && known ? stat(home, "Shots on Goal") : null, away_sot: has && known ? stat(away, "Shots on Goal") : null,
     stats_synced: true, sot_synced: true,
   };
+}
+
+// Prima repriză, din /fixtures/statistics?half=true. API-ul dă echipele în ordinea gazde, oaspeți.
+// null = nu are date sau nu se potrivesc cu totalul meciului
+export function halfRow(teams: any[], f: { home_corners: number; away_corners: number }) {
+  const [home, away] = teams.map((t) => ({ statistics: t.statistics_1h ?? [] }));
+  if (!home?.statistics.length || !away?.statistics.length) return null;
+  const pair = (type: string) => [stat(home, type), stat(away, type)];
+  const corners = pair("Corner Kicks"), shots = pair("Total Shots");
+  if (shots[0] + shots[1] + corners[0] + corners[1] === 0 || corners[0] > f.home_corners || corners[1] > f.away_corners) return null;
+  const yellow = pair("Yellow Cards"), red = pair("Red Cards");
+  return { corners, cards: [yellow[0] + red[0], yellow[1] + red[1]], shots, sot: pair("Shots on Goal") };
 }

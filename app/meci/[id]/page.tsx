@@ -8,10 +8,11 @@ import Standings from "@/components/Standings";
 import MatchExtra from "@/components/MatchExtra";
 import BestPick from "@/components/BestPick";
 import AddPick from "@/components/AddPick";
+import GoalRanges from "@/components/GoalRanges";
 import Why from "@/components/Why";
 import Ask from "@/components/Ask";
 import { itemResult } from "@/lib/result";
-import { train, predict, totals, teamCards, shotLines, LABELS } from "@/lib/calcul";
+import { train, predict, totals, teamCards, shotLines, cornerLines, LABELS } from "@/lib/calcul";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,8 @@ export default async function Match({ params }: { params: Promise<{ id: string }
     const x = shotLines(past, m.home_id, m.away_id, kind);
     return { kind, title, groups: x && ([["", "Total", x.total], ["h", m.home_name, x.home], ["a", m.away_name, x.away]] as const) };
   });
+  const tc = cornerLines(past, m.home_id, m.away_id);
+  const folds = [{ kind: "corners", title: "Cornere pe echipe", groups: tc && ([["h", m.home_name, tc.home], ["a", m.away_name, tc.away]] as const) }, ...shots];
   // toate pronosticurile posibile, cel mai mare procent primul (fără șuturi: pragurile lor mici ar fi mereu primele)
   const best = [
     ...(p && !p.lowData ? Object.keys(LABELS).map((k) => ({ pick: k, p: p[k as keyof typeof LABELS] })) : []),
@@ -74,7 +77,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         goals={p && { p, muH: model.muH, muA: model.muA, attH: model.att[m.home_id], defH: model.def[m.home_id],
           attA: model.att[m.away_id], defA: model.def[m.away_id], n: Math.min(model.games[m.home_id], model.games[m.away_id]) }}
         lines={Object.fromEntries([...extra.flatMap(([title, l]) => l ? l.map((x) => [`${codes[title]}_${x.line}`, x]) : []),
-          ...shots.flatMap((s) => s.groups ? s.groups.flatMap(([side, , l]) => l.map((x) => [`${side}${s.kind}_${x.line}`, x])) : [])])} />
+          ...folds.flatMap((s) => s.groups ? s.groups.flatMap(([side, , l]) => l.map((x) => [`${side}${s.kind}_${x.line}`, x])) : [])])} />
 
       <h2>Goluri și rezultat{p?.lowData ? " (puține date, orientativ)" : ""} <Ask to="ce-inseamna-70" /></h2>
       <div className="box">
@@ -88,6 +91,9 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         ))
            : <Row a="Date insuficiente" b="" />}
       </div>
+
+      {p && <GoalRanges m={{ id: m.id, status: m.status, kickoff: m.kickoff, home_name: m.home_name, away_name: m.away_name,
+        home_goals: m.home_goals, away_goals: m.away_goals, home_ht: m.home_ht, away_ht: m.away_ht }} p={{ lh: p.lh, la: p.la }} />}
 
       {extra.map(([title, lines]) => (
         <section key={title}>
@@ -107,9 +113,10 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         </section>
       ))}
 
-      {shots.map(({ kind, title, groups }) => (
+      {folds.map(({ kind, title, groups }) => (
         <details className="fold" key={kind}>
-          <summary><span><b>{title}</b><small>{groups ? `Ne așteptăm la cam ${groups[0][2][0].avg.toFixed(1)} în total` : "Date insuficiente momentan"}</small></span></summary>
+          <summary><span><b>{title}</b><small>{!groups ? "Date insuficiente momentan" : kind === "corners" ? `Gazdele cam ${groups[0][2][0].avg.toFixed(1)}, oaspeții cam ${groups[1][2][0].avg.toFixed(1)}`
+            : `Ne așteptăm la cam ${groups[0][2][0].avg.toFixed(1)} în total`}</small></span></summary>
           {groups?.map(([side, name, lines]) => (
             <section key={side}>
               <h3>{name}{side && `, cam ${lines[0].avg.toFixed(1)}`}</h3>
@@ -123,8 +130,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
               ))}
             </section>
           ))}
-          {groups && <small className="hint" style={{ padding: "0 12px 12px" }}>Agențiile pot număra
-            șuturile puțin diferit.</small>}
+          {groups && <small className="hint" style={{ padding: "0 12px 12px" }}>{kind === "corners" ? "Contează cornerele executate în tot meciul." : "Agențiile pot număra șuturile puțin diferit."}</small>}
         </details>
       ))}
 

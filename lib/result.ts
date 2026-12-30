@@ -4,6 +4,7 @@ export const WIN: Record<string, (h: number, a: number) => boolean> = {
   home: (h, a) => h > a, draw: (h, a) => h === a, away: (h, a) => h < a,
   over15: (h, a) => h + a > 1, over25: (h, a) => h + a > 2, over35: (h, a) => h + a > 3,
   gg: (h, a) => h > 0 && a > 0,
+  ggor25: (h, a) => (h > 0 && a > 0) || h + a > 2, ggand25: (h, a) => h > 0 && a > 0 && h + a > 2,
   dc1x: (h, a) => h >= a, dcx2: (h, a) => h <= a, dc12: (h, a) => h !== a,
   homescores: (h) => h > 0, awayscores: (_, a) => a > 0,
   dc1xo: (h, a) => h >= a && h + a > 1, dcx2o: (h, a) => h <= a && h + a > 1,
@@ -22,7 +23,15 @@ export function itemResult(i: any): boolean | null {
   if (isVoid(f) || f.home_goals == null) return null;
   const [kind, line] = i.pick.split("_");
   if (!line) return WIN[i.pick]?.(f.home_goals, f.away_goals) ?? null;
-  const one = /^([ha])(cards|shots|sot)$/.exec(kind); // o singură echipă
+  if (line.includes("-")) { // interval de goluri, cu tot cu capete
+    const first = kind.endsWith("ht"), half = first || kind.endsWith("h2");
+    if (half && (f.home_ht == null || f.away_ht == null)) return null;
+    const goals = (side: "home" | "away") => first ? f[side + "_ht"] : f[side + "_goals"] - (half ? f[side + "_ht"] : 0);
+    const v = kind.length > 2 && kind[0] === "h" ? goals("home") : kind[0] === "a" ? goals("away") : goals("home") + goals("away");
+    const [from, to] = line.split("-").map(Number);
+    return v >= from && v <= to;
+  }
+  const one = /^([ha])(corners|cards|shots|sot)$/.exec(kind); // o singură echipă
   if (one) {
     const v = f[(one[1] === "h" ? "home_" : "away_") + one[2]];
     return v == null ? null : v > Number(line);

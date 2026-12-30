@@ -21,7 +21,9 @@ export async function GET(req: Request) {
   // 1. rezultate proaspete doar pentru meciurile de pe bilete
   const due = [...new Set(items.filter((i) => {
     const f = i.fixtures, age = now - Date.parse(f.kickoff);
-    const missing = f.home_goals === null || (i.pick.includes("_") && (f.home_corners === null || (i.pick.includes("sot") && !f.sot_synced)));
+    const [kind, line] = i.pick.split("_");
+    const missing = f.home_goals === null || (line && (
+      (/corners|cards|shots|sot/.test(kind) && !f.stats_synced) || (kind.includes("sot") && !f.sot_synced) || (/(ht|h2)$/.test(kind) && f.home_ht === null)));
     return missing && age > 105 * 6e4 && age < 2 * 864e5;
   }).map((i) => i.fixture_id))].slice(0, 100);
   for (let n = 0; n < due.length; n += 20) {
@@ -31,6 +33,7 @@ export async function GET(req: Request) {
       const row: Record<string, any> = {
         status: f.fixture.status.short,
         home_goals: f.score.fulltime.home, away_goals: f.score.fulltime.away,
+        home_ht: f.score.halftime.home, away_ht: f.score.halftime.away,
       };
       Object.assign(row, statsRow(f) ?? {});
       await db.from("fixtures").update(row).eq("id", f.fixture.id);

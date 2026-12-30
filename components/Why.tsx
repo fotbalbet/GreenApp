@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { LABELS, pickLabel, poisson, type predict } from "@/lib/calcul";
+import { HT_SHARE, LABELS, pickLabel, poisson, type predict } from "@/lib/calcul";
 
 type Goals = { p: NonNullable<ReturnType<typeof predict>>; muH: number; muA: number;
   attH: number; defH: number; attA: number; defA: number; n: number };
@@ -35,6 +35,7 @@ export default function Why({ first, home, away, goals, lines }:
       return all.map((v, i) => <Bar key={i} name={i === 4 ? "4+ goluri" : i === 1 ? "1 gol" : `${i} goluri`} v={v} on={i >= from} />);
     };
     const total: Record<string, number> = { over15: 2, over25: 3, over35: 4 };
+    const half: Record<string, number> = { "ht_0.5": 1, "ht_1.5": 2 };
     const one: Record<string, [string, number, number]> = {
       homescores: [home, lh, 1], home2: [home, lh, 2], awayscores: [away, la, 1], away2: [away, la, 2] };
     const wins: Record<string, string> = { home: "1", draw: "X", away: "2", dc1x: "1X", dcx2: "X2", dc12: "12", dc1xo: "1X", dcx2o: "X2" };
@@ -48,13 +49,19 @@ export default function Why({ first, home, away, goals, lines }:
           </ul></li>
         <li><b>La ce ne așteptăm:</b> în medie {nr(lh)} goluri pentru {home} și {nr(la)} pentru {away}. Nu e un scor, ci o medie.</li>
         <li><b>Cum iese procentul.</b>{" "}
-          {pick in total ? "Adunăm șansele pentru numărul de goluri potrivit (verde):"
+          {pick in half ? `Cam ${Math.round(HT_SHARE * 100)}% din goluri se dau până la pauză, deci ne așteptăm la ${nr((lh + la) * HT_SHARE)} în prima repriză. Adunăm șansele potrivite (verde):`
+            : pick in total ? "Adunăm șansele pentru numărul de goluri potrivit (verde):"
             : pick in one ? `Adunăm șansele pentru golurile marcate de ${one[pick][0]} (verde):`
             : pick === "gg" ? "Trebuie să marcheze amândouă, așa că înmulțim cele două șanse:"
+            : pick === "ggor25" ? "Iese la peste 2.5 goluri, dar și la 1-1. Adunăm cele două șanse:"
+            : pick === "ggand25" ? "Pornim de la „ambele marchează” și scădem scorul 1-1, care are doar 2 goluri:"
             : "Adunăm rezultatele potrivite (verde):"}
-          {pick in total ? count(lh + la, total[pick])
+          {pick in half ? count((lh + la) * HT_SHARE, half[pick])
+            : pick in total ? count(lh + la, total[pick])
             : pick in one ? count(one[pick][1], one[pick][2])
             : pick === "gg" ? <><Bar name="Marchează gazdele" v={g.p.homescores} on /><Bar name="Marchează oaspeții" v={g.p.awayscores} on /></>
+            : pick === "ggor25" ? <><Bar name="Peste 2.5 goluri" v={g.p.over25} on /><Bar name="Scor 1-1" v={(d(lh)[1] * d(la)[1]) / 100} on /></>
+            : pick === "ggand25" ? <><Bar name="Ambele marchează" v={g.p.gg} on /><Bar name="Scor 1-1" v={(d(lh)[1] * d(la)[1]) / 100} on={false} /></>
             : <><Bar name="1 (gazde)" v={g.p.home} on={wins[pick].includes("1")} /><Bar name="X (egal)" v={g.p.draw} on={wins[pick].includes("X")} />
                 <Bar name="2 (oaspeți)" v={g.p.away} on={wins[pick].includes("2")} /></>}
           {pick === "dc1xo" && <p>Apoi scădem scorurile 0-0 și 1-0, pentru că au mai puțin de 2 goluri.</p>}
@@ -64,8 +71,8 @@ export default function Why({ first, home, away, goals, lines }:
     );
   }
   function lineSteps(l: Line) {
-    const what = pick.includes("sot") ? "șuturi pe poartă" : pick.includes("shots") ? "șuturi" : pick.startsWith("corners") ? "cornere" : "cartonașe";
-    const team = /^h(cards|shots|sot)/.test(pick) ? home : /^a(cards|shots|sot)/.test(pick) ? away : null;
+    const what = pick.includes("sot") ? "șuturi pe poartă" : pick.includes("shots") ? "șuturi" : pick.includes("corners") ? "cornere" : "cartonașe";
+    const team = /^h(corners|cards|shots|sot)/.test(pick) ? home : /^a(corners|cards|shots|sot)/.test(pick) ? away : null;
     return (
       <>
         <li><b>Ce spun echipele.</b> După ultimele lor meciuri (cel mult 15 fiecare), ne așteptăm în medie la {nr(l.avg)} {what}

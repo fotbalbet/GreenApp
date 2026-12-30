@@ -1,7 +1,7 @@
 import Ask from "@/components/Ask";
-import { WIN } from "@/lib/result";
+import { itemResult } from "@/lib/result";
 import { db, history } from "@/lib/db";
-import { train, predict, totals, teamCards, shotLines, pickLabel, LABELS } from "@/lib/calcul";
+import { train, predict, totals, teamCards, shotLines, cornerLines, pickLabel, LABELS } from "@/lib/calcul";
 
 export const revalidate = 86400; // recalculat o dată pe zi
 export const maxDuration = 300;
@@ -43,11 +43,19 @@ export default async function Accuracy() {
             for (const l of x?.[v] ?? []) extra.push({ k: `${side}${kind}_${l.line}`, p: l.p,
               ok: (v === "total" ? m["home_" + kind] + m["away_" + kind] : m[`${v}_${kind}`]) > l.line });
         }
+        if (m.home_corners !== null) {
+          const x = cornerLines(prior, m.home_id, m.away_id);
+          for (const [side, v] of [["h", "home"], ["a", "away"]] as const)
+            for (const l of x?.[v] ?? []) extra.push({ k: `${side}corners_${l.line}`, p: l.p, ok: m[`${v}_corners`] > l.line });
+        }
         const p = predict(model, m.home_id, m.away_id);
         if (!p || p.lowData) continue;
         matches.add(m.id);
         for (const k of Object.keys(LABELS) as Key[])
-          rows.push({ k, p: p[k], ok: WIN[k](m.home_goals, m.away_goals) });
+{
+          const ok = itemResult({ pick: k, fixtures: m }); // null = nu știm scorul la pauză
+          if (ok !== null) rows.push({ k, p: p[k], ok });
+        }
       }
     }
   }));
@@ -78,7 +86,7 @@ export default async function Accuracy() {
       {table("După tipul de pronostic (doar cele de minimum 60%)",
         (Object.keys(LABELS) as Key[]).map((k) => [LABELS[k], rows.filter((r) => r.k === k && r.p >= 60)]))}
       {table("Cornere și cartonașe",
-        ["corners_7.5", "corners_8.5", "corners_9.5", "corners_10.5", "cards_3.5", "cards_4.5", "cards_5.5", "hcards_1.5", "acards_1.5"]
+        ["corners_7.5", "corners_8.5", "corners_9.5", "corners_10.5", "hcorners_3.5", "hcorners_5.5", "acorners_2.5", "acorners_4.5", "cards_3.5", "cards_4.5", "cards_5.5", "hcards_1.5", "acards_1.5"]
           .map((k) => [pickLabel(k), extra.filter((r) => r.k === k)]))}
       {table("Șuturi și șuturi pe poartă",
         ["shots_21.5", "shots_25.5", "shots_29.5", "hshots_11.5", "hshots_15.5", "ashots_9.5", "ashots_13.5",

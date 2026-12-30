@@ -7,7 +7,7 @@ import LiveOdds from "@/components/LiveOdds";
 import MachetaDraft from "@/components/MachetaDraft";
 import { sb } from "@/lib/client";
 import { pickOutcome } from "@/lib/result";
-import { pickLabel, CODES } from "@/lib/calcul";
+import { pickLabel, CODES, PICK_LIST, rangePct } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
 import { dayKey } from "@/lib/db";
 import { addDays } from "@/lib/game";
@@ -171,7 +171,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
         </div>}
         <select value={f.pick} onChange={(e) => setF({ ...f, pick: e.target.value })}>
           <option value="">Alege pronosticul</option>
-          {CODES.map((c) => <option key={c} value={c}>{pickLabel(c)}</option>)}
+          {PICK_LIST.map((c) => <option key={c} value={c}>{pickLabel(c)}</option>)}
         </select>
         <input inputMode="decimal" placeholder="Cota (opțional)" value={f.odds} onChange={(e) => setF({ ...f, odds: e.target.value })} />
         <input placeholder="Observație (opțional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
@@ -179,7 +179,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
         <button onClick={async () => {
           if (!f.fixture || !f.pick.trim()) return setMsg("Alege meciul și pronosticul.");
           await run(sb.from("admin_picks").insert({ section, fixture_id: Number(f.fixture), pick: f.pick.trim(),
-            odds: Number(f.odds.replace(",", ".")) || null, probability: matches.find((m) => m.id === Number(f.fixture))?.pred?.[f.pick] ?? null, note: f.note || null, main: f.main }));
+            odds: Number(f.odds.replace(",", ".")) || null, probability: ((pred) => pred?.[f.pick] ?? rangePct(pred, f.pick))(matches.find((m) => m.id === Number(f.fixture))?.pred), note: f.note || null, main: f.main }));
           setF({ fixture: "", pick: "", odds: "", note: "", main: false });
         }}>Publică</button>
       </>}

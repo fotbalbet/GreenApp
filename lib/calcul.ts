@@ -2,6 +2,10 @@
 // (cu 5, procentele mari erau prea optimiste)
 const HALF_LIFE = 180, SHRINK = 18;
 
+// Cât din goluri se dau în prima repriză. Verificat pe 6.278 de meciuri reale din 24 de săptămâni;
+// o valoare separată pentru fiecare ligă nu a ieșit mai bine.
+export const HT_SHARE = 0.45;
+
 export function poisson(l: number, max: number) {
   const p = [Math.exp(-l)];
   for (let k = 1; k <= max; k++) p.push((p[k - 1] * l) / k);
@@ -43,7 +47,8 @@ export function predict(m: ReturnType<typeof train>, home: number, away: number)
   const pa = poisson(la, 12);
   const r = { home: 0, draw: 0, away: 0, over15: 0, over25: 0, over35: 0, gg: 0,
     dc1x: 0, dcx2: 0, dc12: 0, homescores: 0, awayscores: 0,
-    dc1xo: 0, dcx2o: 0, home2: 0, away2: 0 };
+    dc1xo: 0, dcx2o: 0, home2: 0, away2: 0, ggor25: 0, ggand25: 0,
+    "goals_0.5": 0, "goals_4.5": 0, "ht_0.5": 0, "ht_1.5": 0 };
   let sum = 0;
   ph.forEach((a, i) => pa.forEach((b, j) => {
     const p = a * b;
@@ -62,26 +67,38 @@ export function predict(m: ReturnType<typeof train>, home: number, away: number)
     if (i <= j && i + j > 1) r.dcx2o += p;
     if (i > 1) r.home2 += p;
     if (j > 1) r.away2 += p;
+    if (i + j > 0) r["goals_0.5"] += p;
+    if (i + j > 4) r["goals_4.5"] += p;
+    if ((i && j) || i + j > 2) r.ggor25 += p;
+    if (i && j && i + j > 2) r.ggand25 += p;
   }));
   for (const k of Object.keys(r) as (keyof typeof r)[]) r[k] = pct(r[k] / sum);
+  // prima repriză: aceeași medie de goluri, dar doar partea care cade până la pauză
+  const ht = poisson((lh + la) * HT_SHARE, 1);
+  r["ht_0.5"] = pct(1 - ht[0]); r["ht_1.5"] = pct(1 - ht[0] - ht[1]);
   return { ...r, lh, la, lowData: Math.min(m.games[home], m.games[away]) < 8 };
 }
 
 export const LABELS = {
   home: "1 (gazde)", draw: "X (egal)", away: "2 (oaspeți)", over15: "Peste 1.5 goluri",
   over25: "Peste 2.5 goluri", over35: "Peste 3.5 goluri", gg: "Ambele marchează",
+  ggor25: "GG sau peste 2.5 goluri", ggand25: "GG și peste 2.5 goluri",
   dc1x: "Șansă dublă 1X", dcx2: "Șansă dublă X2", dc12: "Șansă dublă 12",
   homescores: "Gazdele marchează", awayscores: "Oaspeții marchează",
   dc1xo: "1X și peste 1.5 goluri", dcx2o: "X2 și peste 1.5 goluri",
   home2: "Gazdele marchează 2+", away2: "Oaspeții marchează 2+",
+  "ht_0.5": "Peste 0.5 goluri în prima repriză", "ht_1.5": "Peste 1.5 goluri în prima repriză",
 } as const;
 
 // eticheta unui pronostic; cornerele și cartonașele au forma "corners_8.5"
 export function pickLabel(k: string): string {
   const [kind, line] = k.split("_");
   if (!line) return LABELS[k as keyof typeof LABELS] ?? k;
+  if (line.includes("-")) return `${line} goluri${{ hgoals: " gazde", agoals: " oaspeți", ht: " în prima repriză", h2: " în a doua repriză",
+    hht: " gazde în prima repriză", aht: " oaspeți în prima repriză", hh2: " gazde în a doua repriză", ah2: " oaspeți în a doua repriză" }[kind] ?? ""}`;
   const what: Record<string, string> = {
     goals: "goluri", ht: "goluri în prima repriză", corners: "cornere", cards: "cartonașe", hcards: "cartonașe gazde", acards: "cartonașe oaspeți",
+    hcorners: "cornere gazde", acorners: "cornere oaspeți",
     shots: "șuturi", hshots: "șuturi gazde", ashots: "șuturi oaspeți",
     sot: "șuturi pe poartă", hsot: "șuturi pe poartă gazde", asot: "șuturi pe poartă oaspeți" };
   return `Peste ${line} ${what[kind]}`;
@@ -136,9 +153,11 @@ export const SHOT_LINES = {
   shots: { total: [19.5, 21.5, 23.5, 25.5, 27.5, 29.5], team: [7.5, 9.5, 11.5, 13.5, 15.5, 17.5] },
   sot: { total: [5.5, 6.5, 7.5, 8.5, 9.5, 10.5], team: [1.5, 2.5, 3.5, 4.5, 5.5, 6.5] },
 } as const;
-// Cât de mult variază de la meci la meci față de Poisson. Cifrele la șuturi sunt alese pe 6.000 de meciuri reale.
-const SPREAD = { shots: { total: 1.3, team: 1.6 }, sot: { total: 1.1, team: 1.25 } };
-const TEAM_PULL = 10; // cu câte meciuri „de ligă” amestecăm media echipei
+// cornere pe echipă (totalul are calculul lui, în totals)
+export const CORNER_LINES = { home: [2.5, 3.5, 4.5, 5.5, 6.5], away: [1.5, 2.5, 3.5, 4.5, 5.5] } as const;
+// Cât de mult variază de la meci la meci față de Poisson. Cifrele sunt alese pe 6.000 de meciuri reale.
+const SPREAD = { corners: { total: 1.4, team: 1.4 }, shots: { total: 1.3, team: 1.6 }, sot: { total: 1.1, team: 1.25 } };
+const TEAM_PULL = { shots: 10, sot: 10, corners: 15 }; // cu câte meciuri „de ligă” amestecăm media echipei
 
 // distribuția binomială negativă cu media mu și varianța spread * mu
 function spreadDist(mu: number, spread: number, max: number) {
@@ -146,8 +165,15 @@ function spreadDist(mu: number, spread: number, max: number) {
   for (let k = 1; k <= max; k++) p.push(p[k - 1] * ((k - 1 + r) / k) * (1 - 1 / spread));
   return p;
 }
-export function shotLines(all: any[], home: number, away: number, kind: "shots" | "sot") {
-  const list = all.filter((m) => m["home_" + kind] != null && m["away_" + kind] != null && m.home_shots + m.away_shots > 0);
+type Lines = { line: number; p: number; own: number; league: number; avg: number; mean: number }[];
+export function shotLines(all: any[], home: number, away: number, kind: "shots" | "sot"): { total: Lines; home: Lines; away: Lines } | null {
+  return perTeam(all, home, away, kind, { total: SHOT_LINES[kind].total, home: SHOT_LINES[kind].team, away: SHOT_LINES[kind].team });
+}
+export const cornerLines = (all: any[], home: number, away: number) => perTeam(all, home, away, "corners", { total: [], ...CORNER_LINES });
+function perTeam(all: any[], home: number, away: number, kind: "shots" | "sot" | "corners", want: Record<"total" | "home" | "away", readonly number[]>) {
+  const list = all.filter((m) => m["home_" + kind] != null && m["away_" + kind] != null
+    && (kind === "corners" ? m.home_corners + m.away_corners > 0 : m.home_shots + m.away_shots > 0));
+  const pull = TEAM_PULL[kind];
   if (list.length < 40) return null;
   const H = list.map((m) => m["home_" + kind] as number), A = list.map((m) => m["away_" + kind] as number);
   const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length, mh = mean(H), ma = mean(A);
@@ -157,23 +183,46 @@ export function shotLines(all: any[], home: number, away: number, kind: "shots" 
     if (v.length < 5) return null;
     let got = 0, exp = 0;
     for (const m of v) { const h = (m.home_id === team) === own; got += m[(h ? "home_" : "away_") + kind]; exp += h ? mh : ma; }
-    return { raw: got / exp, used: (v.length * (got / exp) + TEAM_PULL) / (v.length + TEAM_PULL) };
+    return { raw: got / exp, used: (v.length * (got / exp) + pull) / (v.length + pull) };
   };
   const a = rate(home, true), b = rate(away, false), c = rate(away, true), d = rate(home, false);
   if (!a || !b || !c || !d) return null;
   const over = (mu: number, spread: number, line: number) => mu <= 0 ? 0 : 1 - spreadDist(mu, spread, Math.floor(line)).reduce((s, x) => s + x, 0);
-  const make = (used: number, raw: number, mean: number, who: "total" | "team") => SHOT_LINES[kind][who].map((line) => ({
+  const make = (used: number, raw: number, mean: number, who: "total" | "team", lines: readonly number[]) => lines.map((line) => ({
     line, p: pct(over(used, SPREAD[kind][who], line)), own: pct(over(raw, SPREAD[kind][who], line)),
     league: pct(over(mean, SPREAD[kind][who], line)), avg: used, mean }));
   const h = mh * a.used * b.used, w = ma * c.used * d.used, h0 = mh * a.raw * b.raw, w0 = ma * c.raw * d.raw;
-  return { total: make(h + w, h0 + w0, mh + ma, "total"), home: make(h, h0, mh, "team"), away: make(w, w0, ma, "team") };
+  return { total: make(h + w, h0 + w0, mh + ma, "total", want.total), home: make(h, h0, mh, "team", want.home), away: make(w, w0, ma, "team", want.away) };
 }
 
 // pronosticurile care se pot alege din listă (rezultatul vine automat)
 const lines = (k: string, list: number[]) => list.map((l) => `${k}_${l}`);
+// Intervale de goluri: "goals_2-4" = între 2 și 4 goluri, cu tot cu capete
+export const RANGES: Record<string, string[]> = {
+  goals: ["0-2", "0-3", "1-2", "1-3", "1-4", "2-3", "2-4", "2-5", "3-4", "3-5", "3-6", "4-6"],
+  hgoals: ["0-1", "0-2", "1-2", "1-3", "2-3", "2-4"], agoals: ["0-1", "0-2", "1-2", "1-3", "2-3", "2-4"],
+  ht: ["0-1", "0-2", "1-2", "1-3", "2-3"], h2: ["0-1", "0-2", "1-2", "1-3", "2-3", "2-4"],
+  hht: ["0-1", "1-2", "1-3", "2-3"], aht: ["0-1", "1-2", "1-3", "2-3"], hh2: ["0-1", "1-2", "1-3", "2-3"], ah2: ["0-1", "1-2", "1-3", "2-3"],
+};
+export const RANGE_CODES = Object.entries(RANGES).flatMap(([k, l]) => l.map((r) => `${k}_${r}`));
+// câte goluri așteptăm în medie: h = gazde, a = oaspeți; ht / h2 = prima / a doua repriză
+export function rangeMean({ lh, la }: { lh: number; la: number }, kind: string) {
+  const goals = kind.length > 2 && kind[0] === "h" ? lh : kind[0] === "a" ? la : lh + la;
+  return goals * (kind.endsWith("ht") ? HT_SHARE : kind.endsWith("h2") ? 1 - HT_SHARE : 1);
+}
+// procentul unui interval, din mediile de goluri ale meciului
+export function rangePct(pred: any, code: string): number | null {
+  const [kind, range] = code.split("_");
+  if (pred?.lh == null || pred.la == null || !RANGES[kind]?.includes(range)) return null;
+  const [from, to] = range.split("-").map(Number);
+  return pct(poisson(rangeMean(pred, kind), to).slice(from).reduce((s, x) => s + x, 0));
+}
 export const CODES: string[] = [
-  ...lines("ht", [0.5, 1.5]), ...lines("goals", [0.5, 1.5, 2.5, 3.5, 4.5]), ...Object.keys(LABELS),
+  ...lines("goals", [0.5, 1.5, 2.5, 3.5, 4.5]), ...Object.keys(LABELS),
   ...lines("corners", [7.5, 8.5, 9.5, 10.5, 11.5, 12.5]), ...lines("cards", [2.5, 3.5, 4.5, 5.5, 6.5]),
-  "hcards_1.5", "acards_1.5",
+  ...lines("hcorners", [...CORNER_LINES.home]), ...lines("acorners", [...CORNER_LINES.away]),
+  "hcards_1.5", "acards_1.5", ...RANGE_CODES,
   ...(["shots", "sot"] as const).flatMap((k) => [...lines(k, [...SHOT_LINES[k].total]), ...lines("h" + k, [...SHOT_LINES[k].team]), ...lines("a" + k, [...SHOT_LINES[k].team])]),
 ];
+// în listă nu arătăm de două ori același pronostic (goals_2.5 = over25); cele vechi se validează în continuare
+export const PICK_LIST = CODES.filter((c) => !["goals_1.5", "goals_2.5", "goals_3.5"].includes(c));
