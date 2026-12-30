@@ -317,3 +317,11 @@ em.ok,.pcard em.ok{background:#25e06b26;color:var(--top)}em.no,.pcard em.no{back
 /* total goluri: peste și sub pe același rând */
 .ou{display:grid;grid-template-columns:34px 1fr 1fr;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .ou>span{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;font-weight:700}.ou small{display:block;color:var(--mut);font-weight:400}
+
+/* butoanele de pe pagina meciului, pe același rând cu „Înapoi” */
+.jump{position:sticky;top:var(--head);z-index:6;height:54px;margin:-58px -12px 4px 112px;padding:8px 12px 6px 4px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;background:var(--bg)}
+.jump-top{height:58px;margin-top:-58px}
+.jump::-webkit-scrollbar{display:none}
+.jump button{flex:none;padding:0 12px;font-size:14px;font-weight:600;color:var(--mut)}
+.jump [aria-current]{background:var(--top);border-color:var(--top);color:var(--on)}
+[id^=s-]{scroll-margin-top:50px}

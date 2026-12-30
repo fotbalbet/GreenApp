@@ -6,7 +6,8 @@ import LiveRefresh from "@/components/LiveRefresh";
 import { isLive, minute } from "@/lib/live";
 import Standings from "@/components/Standings";
 import MatchExtra from "@/components/MatchExtra";
-import BestPick from "@/components/BestPick";
+import BestPick, { bestThree } from "@/components/BestPick";
+import Jump from "@/components/Jump";
 import AddPick from "@/components/AddPick";
 import Combos from "@/components/Combos";
 import GoalRanges from "@/components/GoalRanges";
@@ -55,11 +56,11 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   const teamCorners = { kind: "corners", title: "Cornere pe echipe", groups: tc && ([["h", m.home_name, tc.home], ["a", m.away_name, tc.away]] as const) };
   const folds = [teamCorners, ...shots];
   // toate pronosticurile posibile, cel mai mare procent primul (fără șuturi: pragurile lor mici ar fi mereu primele)
-  const best = [
+  const best = bestThree([
     ...(p && !p.lowData ? Object.keys(LABELS).map((k) => ({ pick: k, p: p[k as keyof typeof LABELS] })) : []),
     ...extra.flatMap(([title, lines]) => codes[title] && lines
       ? lines.map((x) => ({ pick: `${codes[title]}_${x.line}`, p: x.p })) : []),
-  ].sort((a, b) => b.p - a.p)[0];
+  ]);
 
   // după meci: ce a ieșit și ce nu
   const mark = (pick: string) => {
@@ -75,7 +76,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   // cornere și cartonașe: totalul, apoi pe echipă
   const section = (title: string, parts: [string, string][]) => {
     const rows = parts.flatMap(([key, team]) => (extra.find(([t]) => t === key)![1] ?? []).map((x) => pickRow(`${codes[key]}_${x.line}`, `Peste ${x.line}${team}`, x.p)));
-    return <section><h2>{title} <Ask to="cornere-cartonase" /></h2>
+    return <section><h2 id={title === "Cornere" ? "s-cornere" : "s-cartonase"}>{title} <Ask to="cornere-cartonase" /></h2>
       <div className="box">{rows.length ? rows : <Row a="Date insuficiente momentan" b="" />}</div></section>;
   };
   const fold = ({ kind, title, groups }: (typeof folds)[number]) => (
@@ -94,6 +95,10 @@ export default async function Match({ params }: { params: Promise<{ id: string }
 
   return (
     <>
+      {/* la deschidere, Next derulează până la primul element al paginii: acesta e deja sus, deci titlul rămâne vizibil */}
+      <div className="jump-top" />
+      <Jump items={[...(p ? [["s-rezultat", "Rezultat"], ["s-marcheaza", "Marchează"], ["s-goluri", "Goluri"]] as [string, string][] : []),
+        ["s-cornere", "Cornere"], ["s-cartonase", "Cartonașe"], ["s-suturi", "Șuturi"], ["s-statistici", "Statistici"]]} />
       <h1>{m.home_name} – {m.away_name}</h1>
       <div className="days">
         <TeamStar id={m.home_id} name={m.home_name} />
@@ -108,8 +113,8 @@ export default async function Match({ params }: { params: Promise<{ id: string }
 
       <Standings m={m} />
 
-      {best && <BestPick m={m} past={past} pick={best.pick} p={best.p} />}
-      <Why first={best?.pick} home={m.home_name} away={m.away_name}
+      {best.length > 0 && <BestPick m={m} past={past} picks={best} />}
+      <Why first={best[0]?.pick} home={m.home_name} away={m.away_name}
         goals={p && { p, muH: model.muH, muA: model.muA, attH: model.att[m.home_id], defH: model.def[m.home_id],
           attA: model.att[m.away_id], defA: model.def[m.away_id], n: Math.min(model.games[m.home_id], model.games[m.away_id]) }}
         lines={Object.fromEntries([...extra.flatMap(([title, l]) => l ? l.map((x) => [`${codes[title]}_${x.line}`, x]) : []),
@@ -120,11 +125,11 @@ export default async function Match({ params }: { params: Promise<{ id: string }
         {p.lowData && <p className="hint">Puține date la aceste echipe: procentele de goluri și rezultat sunt orientative.</p>}
         {GROUPS.map(([title, keys, ask]) => (
           <section key={title}>
-            <h2>{title}{ask && <> <Ask to={ask} /></>}</h2>
+            <h2 id={{ "Rezultat final": "s-rezultat", "Marchează echipele": "s-marcheaza" }[title]}>{title}{ask && <> <Ask to={ask} /></>}</h2>
             <div className="box">{keys.map((k) => pickRow(k, LABELS[k], p[k]))}</div>
           </section>
         ))}
-        <h2>Total goluri</h2>
+        <h2 id="s-goluri">Total goluri</h2>
         <div className="box">
           {UNDER.map((l) => (
             <div className="ou" key={l}>
@@ -146,9 +151,10 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       {section("Cornere", [["Cornere", ""]])}
       {fold(teamCorners)}
       {section("Cartonașe", [["Cartonașe", ""], ["Cartonașe gazde", ` ${m.home_name}`], ["Cartonașe oaspeți", ` ${m.away_name}`]])}
-      <h2>Șuturi și faulturi</h2>
+      <h2 id="s-suturi">Șuturi și faulturi</h2>
       {shots.map(fold)}
 
+      <div id="s-statistici" />
       <MatchExtra m={m} />
       <TeamStats m={m} past={past} />
 
