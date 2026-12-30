@@ -9,7 +9,7 @@ import { useFav, Logo } from "@/components/fav";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-export default function MatchList({ matches }: { matches: any[] }) {
+export default function MatchList({ matches, news }: { matches: any[]; news?: React.ReactNode }) {
   const { fav, toggle } = useFav();
   const [q, setQ] = useState("");
   const [league, setLeague] = useState(0);
@@ -28,6 +28,13 @@ export default function MatchList({ matches }: { matches: any[] }) {
   const [market, setMarket] = useState("best");
   const [min, setMin] = useState(0);
   const [byPct, setByPct] = useState(false);
+  const [open, setOpen] = useState(false);
+  const active = [league, market !== "best", min, byPct].filter(Boolean).length;
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
   const value = (m: any): number => !m.pred ? 0 : market === "best"
     ? Math.max(m.pred.home, m.pred.away, m.pred.over25, m.pred.gg) : m.pred[market] ?? 0;
 
@@ -52,28 +59,45 @@ export default function MatchList({ matches }: { matches: any[] }) {
 
   return (
     <>
-      <div className="form" style={{ marginTop: 8 }}>
-        <input placeholder="Caută echipă" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={league} onChange={(e) => setLeague(Number(e.target.value))}
-          style={{ font: "inherit", fontSize: 16, padding: 10, borderRadius: 8 }}>
-          <option value={0}>Toate ligile</option>
-          {[...names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
-        <select value={market} onChange={(e) => setMarket(e.target.value)}
-          style={{ font: "inherit", fontSize: 16, padding: 10, borderRadius: 8 }}>
-          {[["best", "Cel mai mare procent"], ["home", "1"], ["away", "2"], ["dc1x", "1X"], ["dcx2", "X2"],
-            ["over15", "Peste 1.5"], ["over25", "Peste 2.5"], ["gg", "GG"], ["homescores", "Gazdele marchează"],
-            ["awayscores", "Oaspeții marchează"]].map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-        </select>
-        <label>Probabilitate minimă: <b>{min}%</b>
-          <input type="range" min={0} max={90} step={5} value={min} style={{ width: "100%" }}
-            onChange={(e) => setMin(Number(e.target.value))} /></label>
-        <button onClick={() => setByPct(!byPct)}>{byPct ? "Ordonat după procent" : "Ordonează după procent"}</button>
-        <button onClick={() => setOnlyFav(!onlyFav)}>{onlyFav ? "★ Doar favorite" : "☆ Arată doar favorite"}</button>
+      <div className="find">
+        <input type="search" placeholder="Caută echipă" aria-label="Caută echipă" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button aria-label="Doar favorite" title="Doar favorite" aria-pressed={onlyFav} className={onlyFav ? "on" : ""} onClick={() => setOnlyFav(!onlyFav)}>{onlyFav ? "★" : "☆"}</button>
+        <button className={active ? "on" : ""} onClick={() => setOpen(true)}>Filtre{active > 0 && ` · ${active}`}</button>
       </div>
-      {over.length > 0 && <div className="tally">
-        <span><b>{shown.length} {shown.length === 1 ? "meci" : "meciuri"}</b><small>{market === "best" ? "Cel mai mare procent" : pickLabel(market)}: estimat {Math.round(over.reduce((s, m) => s + m.pred[pickOf(m)], 0) / over.length)}%, ieșit {Math.round(won / over.length * 100)}%</small></span>
+      {open && (
+        <div className="shade" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="Filtre">
+            <div className="form">
+              <b style={{ fontSize: 18 }}>Filtre</b>
+              <select aria-label="Liga" value={league} onChange={(e) => setLeague(Number(e.target.value))}>
+                <option value={0}>Toate ligile</option>
+                {[...names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+              <select aria-label="Pronosticul" value={market} onChange={(e) => setMarket(e.target.value)}>
+                {[["best", "Cel mai mare procent"], ["home", "1"], ["away", "2"], ["dc1x", "1X"], ["dcx2", "X2"],
+                  ["over15", "Peste 1.5"], ["over25", "Peste 2.5"], ["gg", "GG"], ["homescores", "Gazdele marchează"],
+                  ["awayscores", "Oaspeții marchează"]].map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              </select>
+              <label>Probabilitate minimă: <b>{min}%</b>
+                <input type="range" min={0} max={90} step={5} value={min} style={{ width: "100%" }}
+                  onChange={(e) => setMin(Number(e.target.value))} /></label>
+              <div className="tabs" role="group" aria-label="Ordinea ligilor">
+                <button aria-pressed={!byPct} onClick={() => setByPct(false)}>Favorite întâi</button>
+                <button aria-pressed={byPct} onClick={() => setByPct(true)}>După procent</button>
+              </div>
+              <div className="line">
+                <button style={{ flex: 1 }} disabled={!active} onClick={() => { setLeague(0); setMarket("best"); setMin(0); setByPct(false); }}>Șterge filtrele</button>
+                <button className="main" style={{ flex: 1 }} onClick={() => setOpen(false)}>Arată {shown.length} {shown.length === 1 ? "meci" : "meciuri"}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {over.length > 0 && <div className="thin">
+        <b>{shown.length} {shown.length === 1 ? "meci" : "meciuri"}</b>
+        <span>{market !== "best" && `${pickLabel(market)}: `}estimat {Math.round(over.reduce((s, m) => s + m.pred[pickOf(m)], 0) / over.length)}%, ieșit {Math.round(won / over.length * 100)}%</span>
         <em className="ok">✓ {won}</em><em className="no">✕ {over.length - won}</em></div>}
+      {!q.trim() && !active && !onlyFav && news /* știrea, deasupra primei ligi; dispare cât timp cauți sau filtrezi */}
       {!shown.length && <p>Niciun meci pentru filtrele alese.</p>}
       {sorted.map(([id, list]) => (
         <section key={id}>

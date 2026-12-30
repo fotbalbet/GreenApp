@@ -1,7 +1,9 @@
 import Link from "next/link";
 import HomeDay from "@/components/HomeDay";
+import Slide from "@/components/Slide";
 import LiveRefresh from "@/components/LiveRefresh";
 import MatchList from "@/components/MatchList";
+import { addDays } from "@/lib/game";
 import { db, dayKey, hour, TZ } from "@/lib/db";
 import { LESSONS } from "@/lib/lessons";
 import { newsImage } from "@/lib/news";
@@ -29,25 +31,28 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
   const lesson = LESSONS[Math.floor(Date.parse(today) / 864e5) % LESSONS.length]; // alta în fiecare zi
 
+  // de ieri până peste 6 zile; la o dată mai îndepărtată, zilele din jurul ei și butonul „Azi”
+  const far = d < addDays(today, -1) || d > addDays(today, 6);
+  const week = [-1, 0, 1, 2, 3, 4, 5, 6].map((i) => addDays(far ? d : today, i));
+  const days = !far || week.includes(today) ? week : d > today ? [today, ...week] : [...week, today];
+  const strip = news ? (
+    <Link href={`/stiri/${news.id}`} className="strip">
+      {news.image && <img src={newsImage(news.image)} alt="" />}
+      <span><small>Știri în cifre</small><b>{news.title}</b></span>
+    </Link>
+  ) : d === today && <Link href={`/invata/${lesson.slug}`} className="strip"><span><small>Învață cifrele</small><b>{lesson.title}</b></span></Link>;
+
   return (
     <>
-      <HomeDay day={d} today={today} />
-      <div className="days" style={{ marginTop: 8 }}>
-        {[-1, 0, 1, 2, 3, 4, 5, 6].map((i) => {
-          const t = Date.now() + i * 864e5, k = dayKey(t);
-          const name = i === 0 ? "Azi" : new Date(t).toLocaleDateString("ro-RO", { timeZone: TZ, weekday: "short", day: "numeric" });
-          return <Link key={k} href={`/?d=${k}`} className={k === d ? "on" : ""}>{name}</Link>;
-        })}
+      <div className="dayrow">
+        <HomeDay day={d} today={today} />
+        <Slide on={d} label="Zilele">
+          {days.map((k) => <Link key={k} href={k === today ? "/" : `/?d=${k}`} aria-current={k === d ? "date" : undefined}>{k === today ? "Azi"
+            : new Date(k + "T12:00:00Z").toLocaleDateString("ro-RO", { timeZone: TZ, weekday: "short", day: "numeric", ...(far ? { month: "short" } : {}) })}</Link>)}
+        </Slide>
       </div>
-      {news && (
-        <Link href={`/stiri/${news.id}`} className="strip">
-          {news.image && <img src={newsImage(news.image)} alt="" />}
-          <span><small>Știri în cifre</small><b>{news.title}</b></span>
-        </Link>
-      )}
-      {!news && d === today && <Link href={`/invata/${lesson.slug}`} className="strip"><span><small>Învață cifrele</small><b>{lesson.title}</b></span></Link>}
       <LiveRefresh />
-      <MatchList key={d} matches={matches} />
+      <MatchList key={d} matches={matches} news={strip} />
       {d < FIRST_DAY && matches.length > 0 && <p><small className="hint">Pronosticurile de dinainte de meci se păstrează din 27 decembrie 2026. Pentru zilele mai vechi vezi doar scorurile.</small></p>}
     </>
   );
