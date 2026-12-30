@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { api, halfRow } from "@/lib/api-football";
+import { allStats, api, halfRow } from "@/lib/api-football";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -40,6 +40,11 @@ export async function GET(req: Request) {
         leagues[f.league_id] = half ? JSON.stringify(half) : "lipsă";
         if (half) got++; else missing++;
         if (!half && Date.now() - Date.parse(f.kickoff) < 3 * 864e5) return; // poate apare mai târziu
+        const first_half = allStats(teams[0]?.statistics_1h, teams[1]?.statistics_1h);
+        if (first_half) {
+          const s = await db.from("match_stats").upsert({ fixture_id: f.id, first_half, updated_at: new Date().toISOString() });
+          if (s.error) { stop = s.error.message; return; }
+        }
         const r = await db.from("fixtures").update({ half_stats: half, half_synced: true }).eq("id", f.id);
         if (r.error) stop = r.error.message;
       } catch (e) { stop = (e as Error).message; } // de obicei limita de cereri: continuăm data viitoare

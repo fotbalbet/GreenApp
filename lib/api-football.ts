@@ -66,3 +66,27 @@ export function halfRow(teams: any[], f: { home_corners: number; away_corners: n
   const yellow = pair("Yellow Cards"), red = pair("Red Cards");
   return { corners, cards: [yellow[0] + red[0], yellow[1] + red[1]], shots, sot: pair("Shots on Goal"), fouls: pair("Fouls") };
 }
+
+// Tot ce dă API-ul, pe scurt: { "Fouls": [12, 9], "expected_goals": [1.8, 0.7] }. null = nu are date
+export function allStats(home: any[] | undefined, away: any[] | undefined): Record<string, (number | null)[]> | null {
+  if (!home?.length || !away?.length) return null;
+  const num = (list: any[], type: string) => {
+    const v = parseFloat(list.find((x) => x.type === type)?.value); // valorile pot fi 12, "55%" sau "1.23"
+    return Number.isFinite(v) ? v : null;
+  };
+  const out: Record<string, (number | null)[]> = {};
+  for (const type of new Set([...home, ...away].map((x) => x.type as string))) {
+    const pair = [num(home, type), num(away, type)];
+    if (pair[0] !== null || pair[1] !== null) out[type] = pair;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// golurile și cartonașele, cu minut, echipă și jucător
+export function matchEvents(f: any) {
+  const list = (f.events ?? []).filter((e: any) => e.type === "Goal" || e.type === "Card").map((e: any) => ({
+    t: e.type === "Goal" ? "g" : "c", d: e.detail, min: e.time.elapsed, plus: e.time.extra ?? undefined,
+    side: e.team.id === f.teams.home.id ? "h" : "a", id: e.player?.id ?? undefined, name: e.player?.name ?? undefined,
+  }));
+  return list.length ? list : null;
+}

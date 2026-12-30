@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { api, statsRow, LEAGUES, NEW_LEAGUES } from "@/lib/api-football";
+import { allStats, api, matchEvents, statsRow, LEAGUES, NEW_LEAGUES } from "@/lib/api-football";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -74,6 +74,13 @@ export async function GET(req: Request) {
     for (let n = 0; n < (pending ?? []).length && Date.now() - started < 200000; n += 20) {
       const part = pending!.slice(n, n + 20);
       const list = await api(`/fixtures?ids=${part.map((f) => f.id).join("-")}`);
+      // păstrăm și restul statisticilor, cu golurile și cartonașele pe minute, ca să nu mai cerem o dată meciurile
+      const raw = list.flatMap((x) => {
+        const side = (id: number) => x.statistics?.find((t: any) => t.team.id === id)?.statistics;
+        const full_time = allStats(side(x.teams.home.id), side(x.teams.away.id)), events = matchEvents(x);
+        return full_time || events ? [{ fixture_id: x.fixture.id, full_time, events, updated_at: new Date().toISOString() }] : [];
+      });
+      if (raw.length) check(await db.from("match_stats").upsert(raw));
       await Promise.all(part.map(async (f) => {
         const row = statsRow(list.find((x) => x.fixture.id === f.id) ?? {});
         if (!row) {
