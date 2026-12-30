@@ -5,7 +5,7 @@ export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 // /api/sync?key=SECRET          meciurile sezonului curent + statistici
-// /api/sync?key=SECRET&prev=1   și sezonul trecut (o singură dată)
+// /api/sync?key=SECRET&prev=1   și sezoanele trecute, la toate campionatele
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const secret = process.env.SYNC_SECRET;
@@ -28,19 +28,21 @@ export async function GET(req: Request) {
       for (const item of current) {
         const country = (item.country.name as string).replaceAll("-", " "), expected = NEW_LEAGUES[item.league.id];
         if (expected && expected !== country) { failed.push(`${item.league.id} e ${country}: ${item.league.name}, nu ${expected}`); continue; }
-        const season: number = item.seasons.find((s: any) => s.current).year;
+        const now = item.seasons.find((s: any) => s.current), season: number = now.year;
         try {
           check(await db.from("leagues").upsert({
             id: item.league.id, name: item.league.name, country, season,
           }));
-          // la un campionat nou aducem o dată și sezonul trecut, ca să avem din ce calcula
+          // fiecare campionat are nevoie de două sezoane jucate; dacă nu avem meciuri mai vechi de un an, le aducem o dată
           let prev = url.searchParams.has("prev");
-          if (expected && !prev) {
+          if (!prev) {
             const old = await db.from("fixtures").select("id").eq("league_id", item.league.id)
-              .lt("kickoff", new Date(Date.UTC(season, 5, 15)).toISOString()).limit(1);
+              .lt("kickoff", new Date(Date.now() - 365 * 864e5).toISOString()).limit(1);
             check(old); prev = !old.data?.length;
           }
-          const seasons = prev ? [season - 1, season] : [season];
+          // sezonul nou încă nu a început (Brazilia, Norvegia, Suedia iarna): ultimele două jucate sunt cele dinainte
+          const waiting = Date.parse(now.start) > Date.now();
+          const seasons = !prev ? [season] : waiting ? [season - 2, season - 1, season] : [season - 1, season];
           for (const s of seasons) {
             const list = await api(`/fixtures?league=${item.league.id}&season=${s}`);
             const rows = list.map((f) => ({

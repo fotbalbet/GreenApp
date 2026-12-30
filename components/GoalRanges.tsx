@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import AddPick from "@/components/AddPick";
+import Ask from "@/components/Ask";
 import { RANGES, rangeMean, rangePct } from "@/lib/calcul";
 import { itemResult } from "@/lib/result";
 
@@ -22,7 +23,7 @@ export default function GoalRanges({ m, p }: { m: any; p: { lh: number; la: numb
         {tabs(WHO, who, setWho)}
         {tabs(WHEN, when, setWhen)}
         <small className="hint" style={{ margin: 0 }}>{who === "h" ? m.home_name : who === "a" ? m.away_name : "Ambele echipe"}: ne așteptăm la cam {mean.toFixed(1)} goluri.
-          Capetele intră și ele: „1-3” iese la 1, 2 sau 3.</small>
+          Capetele intră și ele: „1-3” iese la 1, 2 sau 3. <Ask to={when === "goals" ? "intervale-goluri" : "prima-repriza"} /></small>
       </div>
       {RANGES[kind].map((r) => {
         const pick = `${kind}_${r}`, v = rangePct(p, pick)!, res = itemResult({ pick, fixtures: m });

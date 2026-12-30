@@ -6,6 +6,8 @@ import type { Slug } from "@/lib/lessons";
 // Cifrele vin din baza GreenApp: 16.622 de meciuri terminate, februarie 2025 – 28 decembrie 2026.
 // Acuratețea e cea afișată pe /acuratete la 28 decembrie 2026.
 const Source = ({ children = "peste 16 000 de meciuri din GreenApp, februarie 2025 – decembrie 2026" }: { children?: React.ReactNode }) => <small className="hint">Calculat pe {children}.</small>;
+const GOALS = "25 355 de meciuri din GreenApp, februarie 2025 – decembrie 2026";
+const HALVES = "14 272 de meciuri din GreenApp la care știm scorul la pauză";
 const Bars = ({ rows, unit = "%", max = 100 }: { rows: [string, number, boolean?][]; unit?: string; max?: number }) => (
   <div className="card bars">{rows.map(([name, v, on]) => (
     <div className={on ? "bar-row on" : "bar-row"} key={name}><span>{name}</span><i><em style={{ width: `${(v / max) * 100}%` }} /></i><b>{v}{unit}</b></div>
@@ -54,9 +56,36 @@ export const TEXT: Record<Slug, { body: React.ReactNode; short: string }> = {
     </>,
     short: "Egalul vine o dată la patru meciuri. E rezultatul pe care îl uităm cel mai des.",
   },
+  "intervale-goluri": {
+    body: <>
+      <p>„2-4 goluri” iese dacă în meci se dau 2, 3 sau 4 goluri. <b>Capetele intră și ele.</b> Iată cum se împart meciurile după numărul de goluri:</p>
+      <Bars max={30} rows={[["0 goluri", 6.6], ["1 gol", 16.6], ["2 goluri", 23.4, true], ["3 goluri", 22.2, true], ["4 goluri", 15.5, true], ["5 goluri", 9.1], ["6 sau mai multe", 6.7]]} />
+      <Source>{GOALS}</Source>
+      <p>De aceea contează mult unde pui capetele. Același meci obișnuit, intervale diferite:</p>
+      <Bars rows={[["2-3 goluri", 45.5], ["2-4 goluri", 61.1, true], ["1-3 goluri", 62.1], ["1-4 goluri", 77.6]]} />
+      <p>Un interval larg iese mai des, dar are și cota mai mică. Nu e nici mai bun, nici mai rău: compară mereu procentul cu cota.</p>
+      <p><b>GG</b> și <b>peste 2.5</b> ies des împreună, dar nu mereu. La <b>1-1</b> ai GG fără peste 2.5 (11.6% din meciuri), iar la <b>3-0</b> ai peste 2.5 fără GG. De aici diferențele:</p>
+      <Bars rows={[["GG sau peste 2.5", 65.1, true], ["Ambele marchează", 54.5], ["Peste 2.5 goluri", 53.5], ["GG și peste 2.5", 42.8]]} />
+      <p>„Sau” iese și la 1-1, și la 3-0. „Și” le cere pe amândouă, deci la 1-1 și la 3-0 pierde.</p>
+    </>,
+    short: "Citește atent capetele și cuvintele „și” / „sau”. Acolo se câștigă sau se pierde pronosticul.",
+  },
+  "prima-repriza": {
+    body: <>
+      <p>Pare logic ca golurile să se împartă egal, dar nu e așa. În medie se dau <b>1.26</b> goluri în prima repriză și <b>1.58</b> în a doua. Până la pauză, cam așa arată meciurile:</p>
+      <Bars max={50} rows={[["Niciun gol", 28.3], ["Un gol", 35.6, true], ["2 goluri", 22.6], ["3 sau mai multe", 13.4]]} />
+      <Source>{HALVES}</Source>
+      <p>Deci „peste 0.5 goluri în prima repriză” iese în cam <b>72%</b> din meciuri, iar „peste 1.5” doar în <b>36%</b>.</p>
+      <p>În ce repriză se dau mai multe goluri?</p>
+      <Bars rows={[["A doua", 44.7, true], ["Prima", 29.3], ["La fel de multe", 26]]} />
+      <p>Și dacă e 0-0 la pauză? În <b>77%</b> din aceste meciuri s-a dat măcar un gol după pauză, dar cel puțin două goluri doar în <b>44%</b>. Un 0-0 nu înseamnă că golurile „trebuie să vină”.</p>
+    </>,
+    short: "Pentru prima repriză, nu împărți meciul la doi: ia ceva mai puțin de jumătate.",
+  },
   "cornere-cartonase": {
     body: <>
       <p>Media e de <b>9.8 cornere</b> pe meci. Dar de la un meci la altul diferă mult: în cam 8 din 10 meciuri sunt între <b>6 și 14</b>. „Media lor e 10” nu înseamnă că ies 10.</p>
+      <p>Pe echipe, gazdele execută în medie <b>5.3</b> cornere, iar oaspeții <b>4.4</b>. Totuși gazdele au mai multe decât oaspeții doar în <b>54%</b> din meciuri.</p>
       <p>La cartonașe contează mult și liga. Media pe meci, la ambele echipe:</p>
       <Bars unit="" max={6} rows={[["Olanda 1", 3.3], ["Italia 1", 3.8], ["Anglia 1", 4.1], ["România 1", 4.5], ["Spania 1", 4.8], ["Portugalia 1", 5], ["Spania 2", 5.6, true]]} />
       <Source>peste 12 000 de meciuri cu statistici, februarie 2025 – decembrie 2026. Un cartonaș roșu e numărat ca unul galben</Source>
