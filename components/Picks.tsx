@@ -12,11 +12,27 @@ import { pickOutcome } from "@/lib/result";
 import { pickLabel, CODES, PICK_LIST, pickPct } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
 import { dayKey } from "@/lib/db";
-import { addDays } from "@/lib/game";
+import { month } from "@/lib/bank";
+import { periodName } from "@/components/BankStats";
 import { longDay } from "@/lib/maker";
 
 const when = (d: string) => new Date(d).toLocaleString("ro-RO",
   { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+// doar ce trebuie ca să știm dacă a ieșit un pronostic
+const SCORES = ["status", "kickoff", ...["goals", "ht", "corners", "cards", "shots", "sot", "fouls"].flatMap((k) => [`home_${k}`, `away_${k}`])].join(", ");
+
+// Machetele din lunile trecute (Supabase dă max. 1000 pe cerere)
+async function older() {
+  const out: any[] = [], now = month(Date.now());
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from("admin_picks").select(`id, pick, result, created_at, fixtures(${SCORES})`)
+      .eq("section", "macheta").lt("created_at", now + "-02").order("created_at", { ascending: false }).order("id").range(from, from + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out.filter((x) => month(x.created_at) < now);
+  }
+}
 
 export default function Picks({ section }: { section: "macheta" | "live" }) {
   const live = section === "live";
@@ -30,6 +46,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
   const [msg, setMsg] = useState("");
   const [view, setView] = useState<any>(null);
   const [day, setDay] = useState("");
+  const [past, setPast] = useState<any[]>([]);
 
   async function load() {
     const r = await sb.from("admin_picks").select("*, fixtures(*, leagues(name, country))")
@@ -41,6 +58,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
   useEffect(() => {
     try { setBank(Number(localStorage.getItem("bank")) || 0); } catch {}
     load();
+    if (!live) older().then(setPast, (e) => setMsg(e.message));
     sb.auth.getSession().then(async ({ data }) => {
       setLogged(!!data.session);
       if (!data.session) return;
@@ -127,11 +145,17 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
     const done = l.filter((x) => ["won", "lost"].includes(pickOutcome(x))), won = done.filter((x) => pickOutcome(x) === "won");
     return { won: won.length, lost: done.length - won.length, done: done.length, open: l.filter((x) => pickOutcome(x) === "open").length };
   };
-  const t = tally(shown), total = tally(rows);
-  // o zi se pune la socoteală după ce s-au terminat toate meciurile ei; cele anulate nu contează
-  const ended = live ? [] : days.map((d) => tally(rows.filter((x) => dayKey(x.created_at) === d))).filter((x) => !x.open && x.done);
-  const full = ended.filter((x) => !x.lost).length;
-  const week = tally(rows.filter((x) => dayKey(x.created_at) > addDays(dayKey(Date.now()), -7)));
+  const t = tally(shown);
+  // pe luni; o zi se pune la „Machete întregi” după ce s-au terminat toate meciurile ei, iar cele anulate nu contează
+  const now = month(Date.now());
+  const stats = (list: any[]) => {
+    const ended = [...new Set(list.map((x) => dayKey(x.created_at)))].map((d) => tally(list.filter((x) => dayKey(x.created_at) === d))).filter((x) => !x.open && x.done);
+    const all = tally(list);
+    return { ...all, full: ended.filter((x) => !x.lost).length, days: ended.length, pct: all.done ? Math.round(all.won / all.done * 100) : 0 };
+  };
+  const cur = stats(live ? [] : rows.filter((x) => month(x.created_at) === now));
+  const before = [...new Set(past.map((x) => month(x.created_at)))].sort().reverse()
+    .map((k) => ({ k, ...stats(past.filter((x) => month(x.created_at) === k)) })).filter((x) => x.done);
 
   const group = (title: string, list: any[], pct: number) => list.length > 0 && (
     <>
@@ -143,7 +167,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
 
   return (
     <div className="form">
-      <h2 className="mch">{live ? "🔴 Recomandări live" : `Macheta zilei · ${longDay(current ?? dayKey(Date.now()))}`}</h2>
+      <h2 className="mch">{live ? "🔴 Recomandări live" : `Macheta zilei${current ? ` · ${longDay(current)}` : ""}`}</h2>
       {live ? <p><small>Cotele live se schimbă repede. Datele pot întârzia 1–2 minute.</small></p>
         : <p>Fă cota 2+ cu <b>2%</b> din bancă, iar restul cu <b>1%</b>.</p>}
       {live ? rows.map(card) : <>
@@ -155,14 +179,22 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
         {addable.length > 1 && <AddAll picks={addable} />}
         {group("Biletul cota 2+", shown.filter((x) => x.main), 2)}
         {group(shown.some((x) => x.main) ? "Restul meciurilor" : "Meciurile", shown.filter((x) => !x.main), 1)}
-        {total.done > 0 && <>
-          <h2>Cum a mers Macheta</h2>
+        {(cur.done > 0 || before.length > 0) && <>
+          <h2>Cum a mers Macheta · {periodName(now)}</h2>
           <div className="sums">
-            <div><span>Machete întregi<small>zilele în care au ieșit toate</small></span><b className="big">{full} din {ended.length}</b></div>
-            <div><span>Meciuri ieșite<small>{days.length === 1 ? "într-o zi" : `în ultimele ${days.length} zile cu Machetă`}</small></span><b className="big">{total.won} din {total.done} <span className="pct">· {Math.round(total.won / total.done * 100)}%</span></b></div>
-            {days.length > 1 && week.done > 0 && week.done < total.done && <div><span>Ultimele 7 zile</span><b className="big">{week.won} din {week.done} <span className="pct">· {Math.round(week.won / week.done * 100)}%</span></b></div>}
+            {cur.done > 0 ? <>
+              <div><span>Machete întregi<small>zilele în care au ieșit toate</small></span><b className="big">{cur.full} din {cur.days}</b></div>
+              <div><span>Meciuri ieșite<small>de la începutul lunii</small></span><b className="big">{cur.won} din {cur.done} <span className="pct">· {cur.pct}%</span></b></div>
+            </> : <div><span>Încă nu s-a terminat niciun meci luna asta.</span></div>}
           </div>
-          {total.done < 30 && <small className="hint">Încă puține meciuri, norocul contează mult.</small>}
+          {cur.done > 0 && cur.done < 30 && <small className="hint">Încă puține meciuri, norocul contează mult.</small>}
+          {before.length > 0 && <>
+            <h2>Lunile trecute</h2>
+            <div className="sums">{before.map((x) => (
+              <div key={x.k}><span style={{ textTransform: "capitalize" }}>{periodName(x.k)}<small style={{ textTransform: "none" }}>Machete întregi: {x.full} din {x.days}</small></span>
+                <b className="big">{x.won} din {x.done} <span className="pct">· {x.pct}%</span></b></div>
+            ))}</div>
+          </>}
         </>}
       </>}
       {!rows.length && <p>Nimic postat momentan.</p>}
