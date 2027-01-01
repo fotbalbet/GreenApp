@@ -128,3 +128,26 @@ function compute(legs: Leg[], pred: { lh: number; la: number } | null | undefine
   return onlyG ? round(onlyGoals * 100 * both / onlyG) : 0;
 }
 
+
+// Șansa unui pronostic pe goluri într-un meci deja început: golurile date rămân, iar cele care mai pot veni depind de minutele rămase.
+// null = nu e pe goluri sau nu avem scorul de la pauză
+export function livePct(m: any, pick: string): number | null {
+  const { lh, la } = m.pred ?? {};
+  if (stat(pick) || lh == null || la == null || !["1H", "HT", "2H"].includes(m.status) || m.elapsed == null || m.live_home == null || m.live_away == null) return null;
+  const first = m.status === "1H", ht = first ? [m.live_home, m.live_away] : [m.home_ht, m.away_ht];
+  if (ht[0] == null && /^[ha]?(ht|h2)_/.test(pick)) return null;
+  // minutele „rămase” ies din 24.399 de meciuri: câte goluri s-au mai dat după minutul 15, 30, 40, 60, 75 și 85
+  const now = first ? HT_SHARE * Math.max(49.5 - m.elapsed, 1) / 49.5 : 0;
+  const later = (1 - HT_SHARE) * (m.status === "2H" ? Math.min(1, Math.max(96 - m.elapsed, 1) / 51) : 1);
+  const h1 = poisson(lh * now, 6), a1 = poisson(la * now, 6), h2 = poisson(lh * later, 8), a2 = poisson(la * later, 8);
+  let win = 0, all = 0;
+  h1.forEach((p1, i) => a1.forEach((p2, j) => h2.forEach((p3, k) => a2.forEach((p4, l) => {
+    const p = p1 * p2 * p3 * p4;
+    if (p < 1e-9) return;
+    const fixtures = { status: "FT", home_ht: ht[0] == null ? null : ht[0] + i, away_ht: ht[1] == null ? null : ht[1] + j,
+      home_goals: m.live_home + i + k, away_goals: m.live_away + j + l };
+    const r = itemResult({ pick, fixtures });
+    if (r !== null) { all += p; if (r) win += p; }
+  }))));
+  return all ? Math.round(win / all * 1000) / 10 : null;
+}

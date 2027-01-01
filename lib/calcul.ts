@@ -48,7 +48,7 @@ export function predict(m: ReturnType<typeof train>, home: number, away: number)
   const r = { home: 0, draw: 0, away: 0, over15: 0, over25: 0, over35: 0, gg: 0,
     dc1x: 0, dcx2: 0, dc12: 0, homescores: 0, awayscores: 0,
     dc1xo: 0, dcx2o: 0, home2: 0, away2: 0, ggor25: 0, ggand25: 0,
-    "goals_0.5": 0, "goals_4.5": 0, "ht_0.5": 0, "ht_1.5": 0 };
+    "goals_0.5": 0, "goals_4.5": 0, "ht_0.5": 0, "ht_1.5": 0, "ht_2.5": 0 };
   let sum = 0;
   ph.forEach((a, i) => pa.forEach((b, j) => {
     const p = a * b;
@@ -74,8 +74,8 @@ export function predict(m: ReturnType<typeof train>, home: number, away: number)
   }));
   for (const k of Object.keys(r) as (keyof typeof r)[]) r[k] = pct(r[k] / sum);
   // prima repriză: aceeași medie de goluri, dar doar partea care cade până la pauză
-  const ht = poisson((lh + la) * HT_SHARE, 1);
-  r["ht_0.5"] = pct(1 - ht[0]); r["ht_1.5"] = pct(1 - ht[0] - ht[1]);
+  const ht = poisson((lh + la) * HT_SHARE, 2);
+  r["ht_0.5"] = pct(1 - ht[0]); r["ht_1.5"] = pct(1 - ht[0] - ht[1]); r["ht_2.5"] = pct(1 - ht[0] - ht[1] - ht[2]);
   return { ...r, lh, la, lowData: Math.min(m.games[home], m.games[away]) < 8 };
 }
 
@@ -87,7 +87,7 @@ export const LABELS = {
   homescores: "Gazdele marchează", awayscores: "Oaspeții marchează",
   dc1xo: "1X și peste 1.5 goluri", dcx2o: "X2 și peste 1.5 goluri",
   home2: "Gazdele marchează 2+", away2: "Oaspeții marchează 2+",
-  "ht_0.5": "Peste 0.5 goluri în prima repriză", "ht_1.5": "Peste 1.5 goluri în prima repriză",
+  "ht_0.5": "Peste 0.5 goluri în prima repriză", "ht_1.5": "Peste 1.5 goluri în prima repriză", "ht_2.5": "Peste 2.5 goluri în prima repriză",
 } as const;
 
 // eticheta unui pronostic; cornerele și cartonașele au forma "corners_8.5"
@@ -99,7 +99,7 @@ export function pickLabel(k: string): string {
   if (line.includes("-")) return `${line} goluri${{ hgoals: " gazde", agoals: " oaspeți", ht: " în prima repriză", h2: " în a doua repriză",
     hht: " gazde în prima repriză", aht: " oaspeți în prima repriză", hh2: " gazde în a doua repriză", ah2: " oaspeți în a doua repriză" }[kind] ?? ""}`;
   const what: Record<string, string> = {
-    goals: "goluri", ht: "goluri în prima repriză", corners: "cornere", cards: "cartonașe", hcards: "cartonașe gazde", acards: "cartonașe oaspeți",
+    goals: "goluri", ht: "goluri în prima repriză", h2: "goluri în a doua repriză", corners: "cornere", cards: "cartonașe", hcards: "cartonașe gazde", acards: "cartonașe oaspeți",
     hcorners: "cornere gazde", acorners: "cornere oaspeți",
     shots: "șuturi", hshots: "șuturi gazde", ashots: "șuturi oaspeți",
     sot: "șuturi pe poartă", hsot: "șuturi pe poartă gazde", asot: "șuturi pe poartă oaspeți",
@@ -226,6 +226,9 @@ export function pickPct(pred: any, code: string): number | null {
   if (pred?.[code] != null) return pred[code];
   if (pred?.lh == null || pred.la == null) return null;
   const [kind, line] = code.split("_");
+  // peste X goluri într-o repriză: "ht_3.5", "h2_1.5"
+  if ((kind === "ht" || kind === "h2") && !line.includes("-"))
+    return pct(1 - poisson(rangeMean(pred, kind), Math.floor(Number(line))).reduce((s, x) => s + x, 0));
   if (kind === "ugoals") return pct(poisson(pred.lh + pred.la, Math.floor(Number(line))).reduce((s, x) => s + x, 0));
   if (!(kind in COMBO) || !COMBO_LINES.includes(line)) return rangePct(pred, code);
   const h = poisson(pred.lh, 12), a = poisson(pred.la, 12);
@@ -254,7 +257,7 @@ export function rangePct(pred: any, code: string): number | null {
   return pct(poisson(rangeMean(pred, kind), to).slice(from).reduce((s, x) => s + x, 0));
 }
 export const CODES: string[] = [
-  ...lines("goals", [0.5, 1.5, 2.5, 3.5, 4.5]), ...lines("ugoals", UNDER), ...Object.keys(LABELS),
+  ...lines("goals", [0.5, 1.5, 2.5, 3.5, 4.5]), ...lines("ugoals", UNDER), ...Object.keys(LABELS), "ht_3.5", ...lines("h2", [0.5, 1.5, 2.5]),
   ...lines("corners", [7.5, 8.5, 9.5, 10.5, 11.5, 12.5]), ...lines("cards", [2.5, 3.5, 4.5, 5.5, 6.5]),
   ...lines("hcorners", [...CORNER_LINES.home]), ...lines("acorners", [...CORNER_LINES.away]),
   "hcards_1.5", "acards_1.5", ...RANGE_CODES, ...COMBO_CODES,

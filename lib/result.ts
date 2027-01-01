@@ -33,6 +33,10 @@ export function itemResult(i: any): boolean | null {
     const [from, to] = line.split("-").map(Number);
     return v >= from && v <= to;
   }
+  if (kind === "h2") { // a doua repriză = final minus pauză
+    if (f.home_ht == null || f.away_ht == null) return null;
+    return f.home_goals + f.away_goals - f.home_ht - f.away_ht > Number(line);
+  }
   const one = /^([ha])(corners|cards|shots|sot|fouls)$/.exec(kind); // o singură echipă
   if (one) {
     const v = f[(one[1] === "h" ? "home_" : "away_") + one[2]];

@@ -35,7 +35,7 @@ export default function Why({ first, home, away, goals, lines }:
       return all.map((v, i) => <Bar key={i} name={i === 4 ? "4+ goluri" : i === 1 ? "1 gol" : `${i} goluri`} v={v} on={i >= from} />);
     };
     const total: Record<string, number> = { over15: 2, over25: 3, over35: 4 };
-    const half: Record<string, number> = { "ht_0.5": 1, "ht_1.5": 2 };
+    const half: Record<string, number> = { "ht_0.5": 1, "ht_1.5": 2, "ht_2.5": 3 };
     const one: Record<string, [string, number, number]> = {
       homescores: [home, lh, 1], home2: [home, lh, 2], awayscores: [away, la, 1], away2: [away, la, 2] };
     const wins: Record<string, string> = { home: "1", draw: "X", away: "2", dc1x: "1X", dcx2: "X2", dc12: "12", dc1xo: "1X", dcx2o: "X2" };

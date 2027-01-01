@@ -9,6 +9,8 @@ import LiveOdds from "@/components/LiveOdds";
 import MachetaDraft from "@/components/MachetaDraft";
 import { sb } from "@/lib/client";
 import { pickOutcome } from "@/lib/result";
+import { livePct } from "@/lib/builder";
+import { fairOdds } from "@/lib/maker";
 import { pickLabel, CODES, PICK_LIST, pickPct } from "@/lib/calcul";
 import { isLive, minute } from "@/lib/live";
 import { dayKey } from "@/lib/db";
@@ -20,6 +22,7 @@ const when = (d: string) => new Date(d).toLocaleString("ro-RO",
   { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 // doar ce trebuie ca să știm dacă a ieșit un pronostic
+const NOW_COLS = "id, home_name, away_name, kickoff, pred, status, elapsed, live_home, live_away, home_ht, away_ht";
 const SCORES = ["status", "kickoff", ...["goals", "ht", "corners", "cards", "shots", "sot", "fouls"].flatMap((k) => [`home_${k}`, `away_${k}`])].join(", ");
 
 // Machetele din lunile trecute (Supabase dă max. 1000 pe cerere)
@@ -65,7 +68,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
       const a = await sb.from("admins").select("user_id").eq("user_id", data.session.user.id).maybeSingle();
       if (!a.data) return;
       setAdmin(true);
-      const m = await sb.from("fixtures").select("id, home_name, away_name, kickoff, pred")
+      const m = await sb.from("fixtures").select(NOW_COLS)
         .gt("kickoff", new Date(Date.now() - (live ? 3 : 0) * 36e5).toISOString())
         .lt("kickoff", new Date(Date.now() + (live ? 12 : 72) * 36e5).toISOString())
         .order("kickoff").limit(1000);
@@ -74,6 +77,15 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
     const t = setInterval(() => document.visibilityState === "visible" && load(), 60000);
     return () => clearInterval(t);
   }, []);
+
+  // meciul ales, cu scorul de acum; la unul început contează ce s-a jucat deja
+  async function fresh(id: string) {
+    const { data } = await sb.from("fixtures").select(NOW_COLS).eq("id", Number(id)).maybeSingle();
+    if (data) setMatches((l) => l.map((x) => x.id === data.id ? data : x));
+    return data;
+  }
+  const chanceOf = (m: any, pick: string) => !m || !pick ? null : isLive(m) ? livePct(m, pick) : pickPct(m.pred, pick);
+  const chosen = matches.find((m) => m.id === Number(f.fixture)), chance = chanceOf(chosen, f.pick);
 
   async function run(p: PromiseLike<{ error: any }>) {
     const { error } = await p;
@@ -93,7 +105,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
     const m = x.fixtures;
     const coded = CODES.includes(x.pick);
     // la pronosticurile din listă rezultatul vine din scor; manual se poate doar anula
-    const r = pickOutcome(x), on = isLive(m), p = x.probability != null ? Number(x.probability) : (pickPct(m.pred, x.pick) ?? undefined), mine = toPick(x);
+    const r = pickOutcome(x), on = isLive(m), p = x.probability != null ? Number(x.probability) : live ? undefined : (pickPct(m.pred, x.pick) ?? undefined), mine = toPick(x);
     const side = (id: number, name: string) => <span><Logo type="teams" id={id} size={46} />{name}</span>;
     return (
       <div className="box pcard" key={x.id}>
@@ -202,7 +214,7 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
       {admin && <>
         <h2>Adaugă (administrator)</h2>
         <input placeholder="Caută echipa" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={f.fixture} onChange={(e) => { setF({ ...f, fixture: e.target.value }); setView(null); }}>
+        <select value={f.fixture} onChange={(e) => { setF({ ...f, fixture: e.target.value }); setView(null); if (e.target.value) fresh(e.target.value); }}>
           <option value="">Alege meciul</option>
           {matches.filter((m) => `${m.home_name} ${m.away_name}`.toLowerCase().includes(q.toLowerCase())).slice(0, 100)
             .map((m) => <option key={m.id} value={m.id}>{when(m.kickoff)} {m.home_name} – {m.away_name}</option>)}
@@ -222,17 +234,19 @@ export default function Picks({ section }: { section: "macheta" | "live" }) {
           {!Object.keys(view.live_stats).length && <small style={{ display: "block" }}>API-ul nu are statistici pentru acest meci momentan.</small>}
           <LiveOdds m={view} />
         </div>}
-        <select value={f.pick} onChange={(e) => setF({ ...f, pick: e.target.value })}>
+        <select value={f.pick} onChange={(e) => { setF({ ...f, pick: e.target.value }); if (f.fixture) fresh(f.fixture); }}>
           <option value="">Alege pronosticul</option>
           {PICK_LIST.map((c) => <option key={c} value={c}>{pickLabel(c)}</option>)}
         </select>
+        {chance !== null && <p>{chosen && isLive(chosen) ? `Șansa acum (${minute(chosen)}, ${chosen.live_home}-${chosen.live_away})` : "Șansa"}: <b className="pct">{chance}%</b>
+          {chance > 0 && <> · merită de la cota <b>{fairOdds(chance).toFixed(2)}</b></>}</p>}
         <input inputMode="decimal" placeholder="Cota (opțional)" value={f.odds} onChange={(e) => setF({ ...f, odds: e.target.value })} />
         <input placeholder="Observație (opțional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
         {!live && <label><input type="checkbox" checked={f.main} onChange={(e) => setF({ ...f, main: e.target.checked })} /> Pe biletul cota 2+</label>}
         <button onClick={async () => {
           if (!f.fixture || !f.pick.trim()) return setMsg("Alege meciul și pronosticul.");
           await run(sb.from("admin_picks").insert({ section, fixture_id: Number(f.fixture), pick: f.pick.trim(),
-            odds: Number(f.odds.replace(",", ".")) || null, probability: pickPct(matches.find((m) => m.id === Number(f.fixture))?.pred, f.pick), note: f.note || null, main: f.main }));
+            odds: Number(f.odds.replace(",", ".")) || null, probability: chanceOf(await fresh(f.fixture), f.pick), note: f.note || null, main: f.main }));
           setF({ fixture: "", pick: "", odds: "", note: "", main: false });
         }}>Publică</button>
       </>}

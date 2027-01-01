@@ -16,6 +16,7 @@ export default async function Team({ params, searchParams }: { params: Promise<{
   const [done, next] = await Promise.all([
     db().from("fixtures").select(COLUMNS).or(mine).not("home_goals", "is", null).not("status", "in", "(AWD,ABD,WO)").order("kickoff", { ascending: false }).limit(80),
     db().from("fixtures").select(COLUMNS).or(mine).eq("status", "NS").gt("kickoff", new Date().toISOString()).order("kickoff").limit(3)]);
+  if (done.error || next.error) throw new Error((done.error ?? next.error)!.message); // baza de date nu răspunde: nu e „pagină inexistentă”
   const all = (done.data ?? []) as any[], soon = (next.data ?? []) as any[];
   const one = all[0] ?? soon[0];
   if (!one) notFound();

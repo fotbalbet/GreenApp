@@ -5,6 +5,7 @@ import { TeamStar } from "@/components/fav";
 import TeamStats from "@/components/TeamStats";
 import LiveRefresh from "@/components/LiveRefresh";
 import { isLive, minute } from "@/lib/live";
+import FaceToFace from "@/components/FaceToFace";
 import Standings from "@/components/Standings";
 import MatchExtra from "@/components/MatchExtra";
 import BestPick, { bestThree } from "@/components/BestPick";
@@ -114,6 +115,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       <LiveRefresh />
 
       <Standings m={m} />
+      <FaceToFace m={m} past={past} />
 
       {best.length > 0 && <BestPick m={m} past={past} picks={best} />}
       <Why first={best[0]?.pick} home={m.home_name} away={m.away_name}
@@ -143,7 +145,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
           ))}
         </div>
         <h2>Goluri în prima repriză <Ask to="prima-repriza" /></h2>
-        <div className="box">{(["ht_0.5", "ht_1.5"] as const).map((k) => pickRow(k, `Peste ${k.slice(3)}`, p[k]))}</div>
+        <div className="box">{(["ht_0.5", "ht_1.5", "ht_2.5"] as const).map((k) => pickRow(k, `Peste ${k.slice(3)}`, p[k]))}</div>
         <GoalRanges m={{ id: m.id, status: m.status, kickoff: m.kickoff, home_name: m.home_name, away_name: m.away_name,
           home_goals: m.home_goals, away_goals: m.away_goals, home_ht: m.home_ht, away_ht: m.away_ht }} p={{ lh: p.lh, la: p.la }} />
         <Combos m={{ id: m.id, status: m.status, kickoff: m.kickoff, home_name: m.home_name, away_name: m.away_name,
