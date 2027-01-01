@@ -50,14 +50,15 @@ export async function sendEvents(list: { m: any; kind: Kind; title: string; body
 async function announceSpecials(value?: number) {
   if (value === undefined) return;
   const db = admin();
-  const { data } = await db.from("special_tickets").select("id, title, published_at, special_items(id)").eq("status", "published")
+  const { data } = await db.from("special_tickets").select("id, title, published_at, special_items(fixture_id)").eq("status", "published")
     .gt("published_at", new Date(value).toISOString()).order("published_at");
   // timpul din baza de date are microsecunde: rotunjim în sus ca să nu anunțăm de două ori
   const list = (data ?? []) as any[], stamp = list.length ? Date.parse(list[list.length - 1].published_at) + 1 : 0;
   if (!list.length || stamp <= value) return;
   const claimed = await db.from("push_log").update({ value: stamp }).eq("key", "special").eq("value", value).select("key");
   if (!claimed.data?.length) return;
+  const games = (t: any) => new Set(t.special_items.map((i: any) => i.fixture_id)).size;
   const ok = await wants("special");
   for (const t of list) if (Date.now() - Date.parse(t.published_at) < 36e5)
-    await push(ok, `🎟 Bilet nou: ${t.title}`, `${t.special_items.length} ${t.special_items.length === 1 ? "meci" : "meciuri"}. Vezi pronosticurile și șansa să iasă.`, "/speciale", `special-${t.id}`);
+    await push(ok, `🎟 Bilet nou: ${t.title}`, `${games(t)} ${games(t) === 1 ? "meci" : "meciuri"}. Vezi pronosticurile și șansa să iasă.`, "/speciale", `special-${t.id}`);
 }

@@ -28,24 +28,25 @@ export default function AddPick({ pick, label }: { pick: Pick; label?: string })
     window.addEventListener("draft", look);
     return () => window.removeEventListener("draft", look);
   }, [pick.fixture_id, pick.pick]);
-  // o singură selecție pe meci
-  const toTicket = () => saveDraft([...readDraft().filter((x) => x.fixture_id !== pick.fixture_id), pick]);
+  // pe același meci pot fi mai multe; cota scrisă pentru meci nu mai e bună după ce se schimbă ceva la el
+  const put = (on: boolean) => saveDraft([...readDraft().filter((x) => !same(x)).map((x) => x.fixture_id === pick.fixture_id ? { ...x, odds: undefined } : x), ...(on ? [pick] : [])]);
   const on = ticket || list.some(same) || specials.some((s) => s.special_items.some(same));
   if (label) return (
     <PauseGate>
       <button className={ticket ? "main" : ""} aria-pressed={ticket} style={{ flex: 1 }}
-        onClick={() => ticket ? saveDraft(readDraft().filter((x) => !same(x))) : toTicket()}>{ticket ? "✓ E pe biletul tău" : label}</button>
+        onClick={() => put(!ticket)}>{ticket ? "✓ E pe biletul tău" : label}</button>
     </PauseGate>
   );
   return (
     <PauseGate>
-      <button aria-label={on ? "Ales" : "Adaugă"} className={on ? "main" : ""} onClick={() => admin ? setOpen(true) : toTicket()}>{on ? "✓" : "+"}</button>
-      {open && <Sheet pick={pick} toTicket={toTicket} count={list.length} specials={specials} close={() => setOpen(false)} />}
+      <button aria-label={on ? "Ales" : "Adaugă"} aria-pressed={on} className={on ? "main" : ""} onClick={() => admin ? setOpen(true) : put(!ticket)}>{on ? "✓" : "+"}</button>
+      {open && <Sheet pick={pick} ticket={ticket} put={put} count={list.length} specials={specials} close={() => setOpen(false)} />}
     </PauseGate>
   );
 }
 
-function Sheet({ pick, toTicket, count, specials, close }: { pick: Pick; toTicket: () => void; count: number; specials: Special[]; close: () => void }) {
+function Sheet({ pick, ticket, put, count, specials, close }: { pick: Pick; ticket: boolean; put: (on: boolean) => void; count: number; specials: Special[]; close: () => void }) {
+  const same = readDraft().filter((x) => x.fixture_id === pick.fixture_id).length;
   const [msg, setMsg] = useState("");
   const [done, setDone] = useState<"" | "bilet" | "macheta" | "special">("")
   const [name, setName] = useState<string | null>(null); // null = nu facem bilet nou
@@ -79,7 +80,7 @@ function Sheet({ pick, toTicket, count, specials, close }: { pick: Pick; toTicke
       if (r.error) return fail("Nu am putut face biletul. Încearcă din nou.");
       t = r.data;
     }
-    const { error } = await sb.from("special_items").upsert({ ticket_id: t!.id, fixture_id: pick.fixture_id, pick: pick.pick, probability: pick.probability }, { onConflict: "ticket_id,fixture_id" });
+    const { error } = await sb.from("special_items").insert({ ticket_id: t!.id, fixture_id: pick.fixture_id, pick: pick.pick, probability: pick.probability });
     await loadDrafts();
     if (error) return fail("Nu am putut adăuga. Încearcă din nou.");
     setBusy(false); setWhere(t!.title); setDone("special");
@@ -89,13 +90,17 @@ function Sheet({ pick, toTicket, count, specials, close }: { pick: Pick; toTicke
       <div className="sheet form" role="dialog" aria-modal="true" aria-label="Unde îl pun?" onClick={(e) => e.stopPropagation()}>
         <span><b>{pickLabel(pick.pick)}</b> · <b className="pct">{pick.probability}%</b><br /><small>{pick.name}</small></span>
         {done ? <>
-          <span role="status">✓ {done === "bilet" ? `Pus pe bilet. Ai ${readDraft().length} în lucru.` : done === "special" ? `Pus pe „${where}”.` : `Pus la Macheta. Ai ${count} în lucru.`}</span>
+          <span role="status">✓ {done === "bilet" ? same > 1 ? `Pus pe bilet. Ai ${same} de la meciul ăsta.` : `Pus pe bilet. Ai ${readDraft().length} în lucru.` : done === "special" ? `Pus pe „${where}”.` : `Pus la Macheta. Ai ${count} în lucru.`}</span>
           <Link className="btn main" href={done === "bilet" ? "/bilete" : done === "special" ? "/speciale" : "/macheta"}>{done === "bilet" ? "Vezi biletul" : done === "special" ? "Vezi biletul special" : "Vezi Macheta în lucru"}</Link>
           <button onClick={close}>Mai aleg</button>
         </> : <>
-          <button className="main" autoFocus onClick={() => { toTicket(); setDone("bilet"); }}>🎟 Pe biletul meu</button>
+          {ticket ? <button className="main" autoFocus onClick={() => { put(false); close(); }}>✕ Scoate de pe biletul meu</button>
+            : <button className="main" autoFocus onClick={() => { put(true); setDone("bilet"); }}>🎟 Pe biletul meu{same ? `, lângă ${same === 1 ? "celălalt" : `celelalte ${same}`} de la meci` : ""}</button>}
           <button disabled={busy} onClick={toMacheta}>⭐ La Macheta</button>
-          {specials.map((s) => <button key={s.id} disabled={busy} onClick={() => toSpecial(s)}>💎 {s.title} ({s.special_items.length})</button>)}
+          {specials.map((s) => {
+            const mine = s.special_items.filter((x) => x.fixture_id === pick.fixture_id), has = mine.some((x) => x.pick === pick.pick);
+            return <button key={s.id} disabled={busy || has} onClick={() => toSpecial(s)}>💎 {s.title}{has ? " ✓ e deja acolo" : mine.length ? `, lângă ${mine.length === 1 ? "celălalt" : `celelalte ${mine.length}`} de la meci` : ` (${s.special_items.length})`}</button>;
+          })}
           {name === null ? <button disabled={busy} onClick={() => setName("")}>💎 Bilet special nou</button>
             : <form className="line" onSubmit={(e) => { e.preventDefault(); toSpecial(null); }}>
                 <input autoFocus aria-label="Numele biletului" placeholder="Nume, de ex. Cota mare de azi" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />

@@ -9,6 +9,7 @@ import MatchExtra from "@/components/MatchExtra";
 import BestPick, { bestThree } from "@/components/BestPick";
 import Jump from "@/components/Jump";
 import AddPick from "@/components/AddPick";
+import BuilderBar from "@/components/BuilderBar";
 import Combos from "@/components/Combos";
 import GoalRanges from "@/components/GoalRanges";
 import Why from "@/components/Why";
@@ -168,6 +169,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
           </div>
         </section>
       ))}
+      {m.status === "NS" && <BuilderBar id={m.id} means={p && { lh: p.lh, la: p.la }} />}
     </>
   );
 }

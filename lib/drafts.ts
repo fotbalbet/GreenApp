@@ -20,7 +20,7 @@ export async function loadDrafts() {
   if (!a.data) return set(NONE);
   const [d, s] = await Promise.all([
     sb.from("admin_drafts").select("*, fixtures(id, home_name, away_name, kickoff, status)").order("created_at"),
-    sb.from("special_tickets").select("*, special_items(*, fixtures(id, home_name, away_name, kickoff, status))").eq("status", "draft").order("id")]);
+    sb.from("special_tickets").select("*, special_items(*, fixtures(id, home_name, away_name, kickoff, status, pred))").eq("status", "draft").order("id")]);
   if (id === user) set({ admin: true, list: (d.data as Draft[]) ?? state.list, specials: (s.data as Special[]) ?? state.specials });
 }
 function watch(w: () => void) {

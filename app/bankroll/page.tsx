@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { readDraft } from "@/components/AddPick";
+import { readDraft, type Pick } from "@/components/AddPick";
+import { jointPct } from "@/lib/builder";
+import { byMatch, useMeans } from "@/lib/ticket";
 import PauseGate from "@/components/Pause";
 import BetTabs from "@/components/BetTabs";
 import { sb } from "@/lib/client";
@@ -16,13 +18,19 @@ function Bankroll() {
   const [odds, setOdds] = useState("");
   const [probs, setProbs] = useState<string[]>(["", "", ""]);
   const [rule, setRule] = useState(2);
+  const [draft, setDraft] = useState<Pick[]>([]);
 
   useEffect(() => {
     try { setBank(localStorage.getItem("bank") || ""); } catch {}
     const d = readDraft();
-    if (d.length) setProbs(d.map((x) => String(x.probability)));
+    if (d.length) setDraft(d);
     sb.from("bank_rules").select("stake_pct").maybeSingle().then(({ data }) => data && setRule(Number(data.stake_pct)));
   }, []);
+
+  // pronosticurile de pe același meci intră cu șansa lor împreună
+  const means = useMeans(draft), games = byMatch(draft).map((g) => jointPct(g.legs, means(g.id)));
+  const ready0 = games.every((p) => p !== null) ? games.join() : "";
+  useEffect(() => { if (ready0) setProbs(ready0.split(",")); }, [ready0]);
 
   const b = num(bank), o = num(odds), ps = probs.map(num);
   const ready = b > 0 && o > 1 && ps.every((p) => p > 0 && p < 100);

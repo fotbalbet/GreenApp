@@ -43,11 +43,11 @@ export default function BankHistory({ tickets, run, newOdds }:
 }
 
 function Ticket({ t, run, newOdds }: { t: any; run: (q: PromiseLike<{ error: any }>) => void; newOdds: (t: any) => void }) {
-  const r = result(t), items = [...t.ticket_items].sort((a: any, b: any) => Date.parse(a.fixtures.kickoff) - Date.parse(b.fixtures.kickoff));
+  const r = result(t), items = [...t.ticket_items].sort((a: any, b: any) => Date.parse(a.fixtures.kickoff) - Date.parse(b.fixtures.kickoff)), games = new Set(items.map((i: any) => i.fixture_id)).size;
   return (
     <details className="ticket">
       <summary>
-        <span><b>Cota {Number(t.odds).toFixed(2)}</b> · {lei(Number(t.stake))}<small>{items.length ? `${items.length} ${items.length === 1 ? "meci" : "meciuri"}${t.auto ? ", generat automat" : ""}` : "scris de mână, fără meciuri"}</small></span>
+        <span><b>Cota {Number(t.odds).toFixed(2)}</b> · {lei(Number(t.stake))}<small>{items.length ? `${games} ${games === 1 ? "meci" : "meciuri"}${items.length > games ? `, ${items.length} pronosticuri` : ""}${t.auto ? ", generat automat" : ""}` : "scris de mână, fără meciuri"}</small></span>
         <span className="res">{(r === "won" || r === "lost") && <small style={{ color: r === "lost" ? "var(--red)" : "var(--top)" }}>{sign(profit(t))}</small>}{MARK[r]}</span>
       </summary>
       {items.map((i: any) => (

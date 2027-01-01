@@ -46,11 +46,11 @@ export async function GET(req: Request) {
   let done = 0;
   for (const t of data) {
     t.ticket_items = items.filter((i) => i.ticket_id === t.id);
-    const r = result(t);
+    const r = result(t), games = new Set(t.ticket_items.map((i: any) => i.fixture_id)).size;
     if (r === "open") continue;
     if (!t.manual_result && ok(t.user_id))
       await push(t.user_id, r === "won" ? "✅ Bilet câștigător" : r === "void" ? "Bilet anulat" : "❌ Bilet pierdut",
-        `${t.ticket_items.length} meciuri${t.odds ? `, cota ${t.odds}` : ""}`, "/bilete");
+        `${games} ${games === 1 ? "meci" : "meciuri"}${t.odds ? `, cota ${t.odds}` : ""}`, "/bilete");
     await db.from("tickets").update({ notified_result: true,
       // rămâne anulat chiar dacă meciul se reprogramează
       ...(r === "void" ? { manual_result: "void" } : {}) }).eq("id", t.id);
