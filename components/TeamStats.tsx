@@ -1,3 +1,6 @@
+import Link from "next/link";
+import Ask from "@/components/Ask";
+import { Logo } from "@/components/fav";
 import { db, dayKey } from "@/lib/db";
 
 const COLORS = { V: "#187a43", E: "#5f6b64", "Î": "#c23b3b" };
@@ -8,22 +11,6 @@ export default async function TeamStats({ m, past }: { m: any; past: any[] }) {
   const goals = (x: any, id: number) =>
     x.home_id === id ? [x.home_goals, x.away_goals] : [x.away_goals, x.home_goals];
 
-  // medii pe ultimele 15 meciuri din listă
-  const averages = (list: any[], id: number) => {
-    const l = list.slice(0, 15);
-    if (!l.length) return "–";
-    const sum = [0, 0];
-    for (const x of l) goals(x, id).forEach((g, i) => (sum[i] += g));
-    return `${(sum[0] / l.length).toFixed(2)} / ${(sum[1] / l.length).toFixed(2)}`;
-  };
-
-  const shots = (list: any[], id: number, kind: "shots" | "sot") => {
-    const l = list.filter((x) => x["home_" + kind] != null && x.home_shots + x.away_shots > 0).slice(0, 15);
-    if (!l.length) return "–";
-    const mean = (own: boolean) => (l.reduce((s, x) => s + x[((x.home_id === id) === own ? "home_" : "away_") + kind], 0) / l.length).toFixed(1);
-    return `${mean(true)} / ${mean(false)}`;
-  };
-
   // meciuri directe, din toate competițiile
   const { data: h2h } = await db().from("fixtures").select("*")
     .or(`and(home_id.eq.${m.home_id},away_id.eq.${m.away_id}),and(home_id.eq.${m.away_id},away_id.eq.${m.home_id})`)
@@ -32,45 +19,23 @@ export default async function TeamStats({ m, past }: { m: any; past: any[] }) {
 
   return (
     <>
-      <h2>Forma (ultimele 5, cel mai recent primul)</h2>
+      <h2>Echipele <Ask to="forma-5-meciuri" /></h2>
       <div className="box">
         {teams.map(([id, name]) => (
-          <div className="row" key={id}>
-            <span className="teams">{name}</span>
-            <span>
+          <Link className="row" key={id} href={`/echipa/${id}?liga=${m.league_id}`}>
+            <span className="teams"><Logo type="teams" id={id} />{name}<br /><small>Vezi pagina echipei</small></span>
+            <span style={{ whiteSpace: "nowrap" }}>
               {games(id).slice(0, 5).map((x) => {
                 const [f, a] = goals(x, id);
                 const r = f > a ? "V" : f === a ? "E" : "Î";
                 return <b key={x.id} style={{ display: "inline-block", width: 22, marginLeft: 3, textAlign: "center",
                   borderRadius: 4, color: "#fff", background: COLORS[r] }}>{r}</b>;
-              })}
+              })} ›
             </span>
-          </div>
+          </Link>
         ))}
       </div>
-
-      <h2>Goluri marcate / primite pe meci</h2>
-      {teams.map(([id, name]) => (
-        <div className="box" key={id} style={{ marginBottom: 8 }}>
-          <div className="row"><b>{name}</b></div>
-          <div className="row"><span>Total</span><b>{averages(games(id), id)}</b></div>
-          <div className="row"><span>Acasă</span><b>{averages(past.filter((x) => x.home_id === id), id)}</b></div>
-          <div className="row"><span>Deplasare</span><b>{averages(past.filter((x) => x.away_id === id), id)}</b></div>
-        </div>
-      ))}
-
-      <h2>Șuturi pe meci (ale ei / ale adversarilor)</h2>
-      {teams.map(([id, name]) => (
-        <div className="box" key={id} style={{ marginBottom: 8 }}>
-          <table className="table shots">
-            <thead><tr><th className="team">{name}</th><th>Șuturi</th><th>Pe poartă</th></tr></thead>
-            <tbody>{([["Total", games(id)], ["Acasă", past.filter((x) => x.home_id === id)], ["Deplasare", past.filter((x) => x.away_id === id)]] as const).map(([label, list]) => (
-              <tr key={label}><td className="team">{label}</td><td>{shots(list, id, "shots")}</td><td>{shots(list, id, "sot")}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-      ))}
-      <small className="hint">Medii pe ultimele 15 meciuri cu date.</small>
+      <small className="hint">Ultimele 5 meciuri, cel mai recent primul. Apasă pe o echipă pentru goluri, cornere, cartonașe și șuturi.</small>
 
       <h2>Meciuri directe</h2>
       <div className="box">

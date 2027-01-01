@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { sb } from "@/lib/client";
 
 export type Fav = { teams: number[]; leagues: number[] };
@@ -54,13 +55,14 @@ export function useFav() {
   return { fav, toggle };
 }
 
-// sigla cu steluță, pe pagina meciului
-export function TeamStar({ id, name }: { id: number; name: string }) {
-  const { fav, toggle } = useFav(), on = fav.teams.includes(id);
+// sigla și sub ea steluța. Cu link, sigla deschide pagina echipei.
+export function TeamStar({ id, name, href }: { id: number; name: string; href?: string }) {
+  const { fav, toggle } = useFav(), on = fav.teams.includes(id), logo = <Logo type="teams" id={id} size={48} />;
   return (
-    <button className="tstar" aria-pressed={on} aria-label={`${name}: echipă favorită`} title={on ? `Scoate ${name} de la favorite` : `Adaugă ${name} la favorite`}
-      onClick={() => toggle("teams", id)}>
-      <Logo type="teams" id={id} size={48} /><span aria-hidden="true">{on ? "★" : "☆"}</span>
-    </button>
+    <div className="tstar">
+      {href ? <Link href={href} aria-label={`Pagina echipei ${name}`}>{logo}</Link> : logo}
+      <button aria-pressed={on} aria-label={`${name}: echipă favorită`} title={on ? `Scoate ${name} de la favorite` : `Adaugă ${name} la favorite`}
+        onClick={() => toggle("teams", id)}>{on ? "★" : "☆"}</button>
+    </div>
   );
 }

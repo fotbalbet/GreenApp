@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db, history, dayKey, hour } from "@/lib/db";
 import { TeamStar } from "@/components/fav";
@@ -101,9 +102,9 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       <Jump items={[...(p ? [["s-rezultat", "Rezultat"], ["s-marcheaza", "Marchează"], ["s-goluri", "Goluri"]] as [string, string][] : []),
         ["s-cornere", "Cornere"], ["s-cartonase", "Cartonașe"], ["s-suturi", "Șuturi"], ["s-statistici", "Statistici"]]} />
       <div className="versus">
-        <TeamStar id={m.home_id} name={m.home_name} />
-        <h1>{m.home_name}&nbsp;– {m.away_name}</h1>
-        <TeamStar id={m.away_id} name={m.away_name} />
+        <TeamStar id={m.home_id} name={m.home_name} href={`/echipa/${m.home_id}?liga=${m.league_id}`} />
+        <h1><Link href={`/echipa/${m.home_id}?liga=${m.league_id}`}>{m.home_name}</Link>&nbsp;– <Link href={`/echipa/${m.away_id}?liga=${m.league_id}`}>{m.away_name}</Link></h1>
+        <TeamStar id={m.away_id} name={m.away_name} href={`/echipa/${m.away_id}?liga=${m.league_id}`} />
       </div>
       <p className="when">{dayKey(m.kickoff).split("-").reverse().join(".")}, {hour(m.kickoff)}
         {m.home_goals !== null && ` · ${m.home_goals}-${m.away_goals}`}</p>
@@ -158,17 +159,6 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       <div id="s-statistici" />
       <MatchExtra m={m} />
       <TeamStats m={m} past={past} />
-
-      {[[m.home_id, m.home_name], [m.away_id, m.away_name]].map(([team, name]) => (
-        <section key={team}>
-          <h2>Ultimele 5: {name} <Ask to="forma-5-meciuri" /></h2>
-          <div className="box">
-            {past.filter((x) => x.home_id === team || x.away_id === team).slice(0, 5).map((x) => (
-              <Row key={x.id} a={`${x.home_name} – ${x.away_name}`} b={`${x.home_goals}-${x.away_goals}`} />
-            ))}
-          </div>
-        </section>
-      ))}
       {m.status === "NS" && <BuilderBar id={m.id} means={p && { lh: p.lh, la: p.la }} />}
     </>
   );
