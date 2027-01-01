@@ -6,7 +6,7 @@ import { pickLabel } from "@/lib/calcul";
 import { sb } from "@/lib/client";
 import { loadDrafts, useDrafts, type Special } from "@/lib/drafts";
 
-export type Pick = { fixture_id: number; pick: string; probability: number; name: string; kickoff: string };
+export type Pick = { fixture_id: number; pick: string; probability: number; name: string; kickoff: string; odds?: string };
 export const readDraft = (): Pick[] => {
   try { return JSON.parse(localStorage.getItem("draft") || "[]"); } catch { return []; }
 };

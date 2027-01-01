@@ -5,10 +5,9 @@ import { pickLabel } from "@/lib/calcul";
 import { sb } from "@/lib/client";
 import { dayKey } from "@/lib/db";
 import { loadDrafts, pct, together, useDrafts, type Draft } from "@/lib/drafts";
-import { capOf, choose, fairOdds, FLOOR, longDay, options, type Cand } from "@/lib/maker";
+import { capOf, choose, fairOdds, FLOOR, longDay, odd, options, type Cand } from "@/lib/maker";
 
 const started = (d: Draft) => Date.parse(d.fixtures.kickoff) <= Date.now();
-const odd = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && n > 1 && n < 1000 ? n : null; };
 // alegerile din generator, ținute minte pe dispozitiv; meciurile scoase se uită a doua zi
 type Mem = { day: string; skip: number[]; n: number; mix: boolean; next: boolean };
 const KEY = "macheta-gen";

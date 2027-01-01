@@ -8,7 +8,8 @@ import Ask from "@/components/Ask";
 import { checkStake, lei, loadBank } from "@/lib/bank";
 import { Pick, readDraft, saveDraft } from "@/components/AddPick";
 import { pickLabel as label } from "@/lib/calcul";
-import { pct, together } from "@/lib/drafts";
+import { pct, together, useDrafts } from "@/lib/drafts";
+import { fairOdds, odd } from "@/lib/maker";
 import { isLive, minute } from "@/lib/live";
 import { itemResult, isVoid, needsOdds, result } from "@/lib/result";
 
@@ -20,6 +21,11 @@ const mark = (i: any) => {
   return r === null ? "⏳" : r ? "✅" : "❌";
 };
 
+// doar pentru admin: e bună cota de la agenție față de procentul nostru?
+const Fair = ({ have, fair }: { have: number; fair: number }) => (
+  <small style={{ display: "block", color: have >= fair ? "var(--top)" : "var(--red)" }}>{have >= fair ? "✓ Cotă bună" : "Cotă mică"}, merită de la {fair.toFixed(2)}</small>
+);
+
 async function copy(lines: string[]) {
   try { await navigator.clipboard.writeText(["Bilet GreenApp", ...lines].join("\n")); alert("Bilet copiat."); }
   catch { alert("Nu am putut copia."); }
@@ -30,6 +36,7 @@ export default function Page() {
 }
 
 function Tickets() {
+  const { admin } = useDrafts();
   const [draft, setDraft] = useState<Pick[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [logged, setLogged] = useState(false);
@@ -94,6 +101,10 @@ function Tickets() {
     set([]); setOdds(""); setStake(""); setMsg("Bilet salvat."); load();
   }
 
+  const fair = draft.length ? fairOdds(together(draft)) : 0, all = odd(odds);
+  // cotele de la fiecare meci, înmulțite, după ce sunt scrise toate
+  const product = draft.length > 1 && draft.every((x) => odd(x.odds ?? "")) ? draft.reduce((s, x) => s * odd(x.odds!)!, 1).toFixed(2) : "";
+
   const dayOf = (t: any) => new Date(t.created_at).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" });
   const inTab = tickets.filter((t) => result(t) === tab);
   const dates = [...new Set(inTab.map(dayOf))];
@@ -112,18 +123,26 @@ function Tickets() {
       <h2>Biletul în lucru</h2>
       <div className="box">
         {[...draft].sort((a, b) => b.probability - a.probability).map((x) => (
-          <div className="row" key={x.fixture_id}>
-            <span className="teams">{x.name}<br /><small>{when(x.kickoff)} · {label(x.pick)}</small> <b className="pct">{x.probability}%</b>
+          <div className="row" key={x.fixture_id} style={{ flexWrap: "wrap" }}>
+            <span className="teams" style={{ flex: 1, minWidth: 0 }}>{x.name}<br /><small>{when(x.kickoff)} · {label(x.pick)}</small> <b className="pct">{x.probability}%</b>
               {draft.length > 1 && <><br /><small className="hint">Fără el, ies toate: {pct(together(draft.filter((y) => y !== x)))}</small></>}</span>
             <button onClick={() => set(draft.filter((y) => y !== x), auto)}>✕</button>
+            {admin && <div className="form" style={{ flex: "1 0 100%", margin: 0 }}>
+              <input inputMode="decimal" aria-label={`Cota la ${x.name}`} placeholder={`Cota (merită de la ${fairOdds(x.probability).toFixed(2)})`} value={x.odds ?? ""}
+                onChange={(e) => set(draft.map((y) => y === x ? { ...y, odds: e.target.value } : y), auto)} />
+              {odd(x.odds ?? "") && <Fair have={odd(x.odds!)!} fair={fairOdds(x.probability)} />}
+            </div>}
           </div>
         ))}
         {!draft.length && <div className="row">Deschide un meci și apasă + sau generează automat.</div>}
       </div>
-      {draft.length > 0 && <p>Șansa estimată să iasă tot biletul: <b>{chance(draft)}%</b> <Ask to="bilete-lungi" /></p>}
+      {draft.length > 0 && <p>Șansa estimată să iasă tot biletul: <b>{chance(draft)}%</b> <Ask to="bilete-lungi" />
+        {admin && <><br />Tot biletul merită de la cota <b>{fair.toFixed(2)}</b></>}</p>}
       {draft.length > 0 && (logged
         ? <div className="form">
+            {admin && product && product !== odds && <button onClick={() => setOdds(product)}>Cotele tale înmulțite: {product}. Pune-o la bilet</button>}
             <input inputMode="decimal" placeholder="Cota de la agenție" value={odds} onChange={(e) => setOdds(e.target.value)} />
+            {admin && all && <Fair have={all} fair={fair} />}
             <input inputMode="decimal" placeholder="Miza (lei)" value={stake} onChange={(e) => { setStake(e.target.value); setWarn(null); }} />
             {warn ? <div className="card form" role="alert">
               <span>{warn.text}</span>

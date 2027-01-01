@@ -32,5 +32,8 @@ export function choose(all: Cand[], have: { fixture_id: number; pick: string }[]
 // cota de la care pronosticul nu mai pierde pe termen lung: 100 / procent, rotunjit în sus
 export const fairOdds = (p: number) => Math.ceil(10000 / p - 1e-9) / 100;
 
+// cota scrisă de mână, cu punct sau virgulă; null dacă nu e bună
+export const odd = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && n > 1 && n < 1000 ? n : null; };
+
 export const longDay = (day: string) => new Date(day + "T12:00:00Z").toLocaleDateString("ro-RO", { timeZone: TZ, day: "numeric", month: "long",
   ...(day.slice(0, 4) === dayKey(Date.now()).slice(0, 4) ? {} : { year: "numeric" }) });
