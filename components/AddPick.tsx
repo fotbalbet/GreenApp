@@ -4,7 +4,7 @@ import Link from "next/link";
 import PauseGate from "@/components/Pause";
 import { pickLabel } from "@/lib/calcul";
 import { sb } from "@/lib/client";
-import { loadDrafts, useDrafts, type Special } from "@/lib/drafts";
+import { bandName, BANDS, loadDrafts, useDrafts, type Band, type Special } from "@/lib/drafts";
 
 export type Pick = { fixture_id: number; pick: string; probability: number; name: string; kickoff: string; odds?: string };
 export const readDraft = (): Pick[] => {
@@ -49,8 +49,7 @@ function Sheet({ pick, ticket, put, count, specials, close }: { pick: Pick; tick
   const same = readDraft().filter((x) => x.fixture_id === pick.fixture_id).length;
   const [msg, setMsg] = useState("");
   const [done, setDone] = useState<"" | "bilet" | "macheta" | "special">("")
-  const [name, setName] = useState<string | null>(null); // null = nu facem bilet nou
-  const [where, setWhere] = useState("");
+  const [where, setWhere] = useState<Band>(2);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -72,39 +71,41 @@ function Sheet({ pick, ticket, put, count, specials, close }: { pick: Pick; tick
     await loadDrafts();
     setBusy(false); setDone("macheta");
   }
-  async function toSpecial(t: { id: number; title: string } | null) {
+  // pe biletul în lucru al rubricii; dacă nu e niciunul, îl face
+  async function toSpecial(band: Band, t?: { id: number }) {
     setBusy(true); setMsg("");
     const fail = (m: string) => { setBusy(false); setMsg(m); };
     if (!t) {
-      const r = await sb.from("special_tickets").insert({ title: name!.trim() }).select("id, title").single();
+      const r = await sb.from("special_tickets").insert({ title: bandName(band), band }).select("id").single();
       if (r.error) return fail("Nu am putut face biletul. Încearcă din nou.");
       t = r.data;
     }
     const { error } = await sb.from("special_items").insert({ ticket_id: t!.id, fixture_id: pick.fixture_id, pick: pick.pick, probability: pick.probability });
     await loadDrafts();
     if (error) return fail("Nu am putut adăuga. Încearcă din nou.");
-    setBusy(false); setWhere(t!.title); setDone("special");
+    setBusy(false); setWhere(band); setDone("special");
   }
   return (
     <div className="shade" onClick={close}>
       <div className="sheet form" role="dialog" aria-modal="true" aria-label="Unde îl pun?" onClick={(e) => e.stopPropagation()}>
         <span><b>{pickLabel(pick.pick)}</b> · <b className="pct">{pick.probability}%</b><br /><small>{pick.name}</small></span>
         {done ? <>
-          <span role="status">✓ {done === "bilet" ? same > 1 ? `Pus pe bilet. Ai ${same} de la meciul ăsta.` : `Pus pe bilet. Ai ${readDraft().length} în lucru.` : done === "special" ? `Pus pe „${where}”.` : `Pus la Macheta. Ai ${count} în lucru.`}</span>
-          <Link className="btn main" href={done === "bilet" ? "/bilete" : done === "special" ? "/speciale" : "/macheta"}>{done === "bilet" ? "Vezi biletul" : done === "special" ? "Vezi biletul special" : "Vezi Macheta în lucru"}</Link>
+          <span role="status">✓ {done === "bilet" ? same > 1 ? `Pus pe bilet. Ai ${same} de la meciul ăsta.` : `Pus pe bilet. Ai ${readDraft().length} în lucru.` : done === "special" ? `Pus la Speciale, ${bandName(where)}.` : `Pus la Macheta. Ai ${count} în lucru.`}</span>
+          <Link className="btn main" href={done === "bilet" ? "/bilete" : done === "special" ? `/speciale?cota=${where}` : "/macheta"}>{done === "bilet" ? "Vezi biletul" : done === "special" ? "Vezi biletul special" : "Vezi Macheta în lucru"}</Link>
           <button onClick={close}>Mai aleg</button>
         </> : <>
           {ticket ? <button className="main" autoFocus onClick={() => { put(false); close(); }}>✕ Scoate de pe biletul meu</button>
             : <button className="main" autoFocus onClick={() => { put(true); setDone("bilet"); }}>🎟 Pe biletul meu{same ? `, lângă ${same === 1 ? "celălalt" : `celelalte ${same}`} de la meci` : ""}</button>}
           <button disabled={busy} onClick={toMacheta}>⭐ La Macheta</button>
-          {specials.map((s) => {
-            const mine = s.special_items.filter((x) => x.fixture_id === pick.fixture_id), has = mine.some((x) => x.pick === pick.pick);
-            return <button key={s.id} disabled={busy || has} onClick={() => toSpecial(s)}>💎 {s.title}{has ? " ✓ e deja acolo" : mine.length ? `, lângă ${mine.length === 1 ? "celălalt" : `celelalte ${mine.length}`} de la meci` : ` (${s.special_items.length})`}</button>;
-          })}
-          {name === null ? <button disabled={busy} onClick={() => setName("")}>💎 Bilet special nou</button>
-            : <form className="line" onSubmit={(e) => { e.preventDefault(); toSpecial(null); }}>
-                <input autoFocus aria-label="Numele biletului" placeholder="Nume, de ex. Cota mare de azi" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-                <button disabled={busy || name.trim().length < 3}>Pune</button></form>}
+          <b style={{ marginTop: 4 }}>💎 La Speciale</b>
+          <div className="two">{BANDS.flatMap((b) => {
+            const mine = specials.filter((s) => s.band === b);
+            return (mine.length ? mine : [undefined]).map((s) => {
+              const games = new Set(s?.special_items.map((x) => x.fixture_id)), has = s?.special_items.some((x) => x.fixture_id === pick.fixture_id && x.pick === pick.pick);
+              return <button key={s?.id ?? `b${b}`} disabled={busy || has} onClick={() => toSpecial(b, s)}>{bandName(b)}
+                <small>{has ? "✓ e deja acolo" : !s ? "bilet nou" : `${mine.length > 1 && s.title !== bandName(b) ? `${s.title}, ` : ""}${games.has(pick.fixture_id) ? "lângă cel de la meci" : `${games.size} ${games.size === 1 ? "meci" : "meciuri"} în lucru`}`}</small></button>;
+            });
+          })}</div>
           {msg && <span role="alert">{msg}</span>}
           <button onClick={close}>Renunță</button>
         </>}

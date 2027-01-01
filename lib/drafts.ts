@@ -5,7 +5,11 @@ import { sb } from "@/lib/client";
 // Macheta în lucru: o vede doar adminul, pe orice dispozitiv, până o publică
 export type Draft = { fixture_id: number; pick: string; probability: number | null; odds: number | null; main: boolean; fixtures: any };
 export type SpecialItem = { id: number; fixture_id: number; pick: string; probability: number | null; fixtures: any };
-export type Special = { id: number; title: string; kind: "cota" | "joc"; odds: number | null; note: string | null; status: string; published_at: string | null; special_items: SpecialItem[] };
+export type Special = { id: number; title: string; kind: "cota" | "joc"; band: Band; odds: number | null; note: string | null; status: string; published_at: string | null; special_items: SpecialItem[] };
+// rubricile de la Speciale
+export const BANDS = [2, 5, 10, 20] as const;
+export type Band = (typeof BANDS)[number];
+export const bandName = (b: number) => `Cota ${b}${b === 20 ? "+" : ""}`;
 type State = { admin: boolean; list: Draft[]; specials: Special[] };
 const NONE: State = { admin: false, list: [], specials: [] };
 let state = NONE, user: string | null = null, started = false;
