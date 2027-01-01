@@ -11,7 +11,10 @@ import { pickLabel as label } from "@/lib/calcul";
 import { jointPct } from "@/lib/builder";
 import { pct, useDrafts } from "@/lib/drafts";
 import { badMix, byMatch, ticketPct, useMeans } from "@/lib/ticket";
-import { fairOdds, odd } from "@/lib/maker";
+import { fairOdds, odd, type Cand } from "@/lib/maker";
+import { HOUSE, loadPrices, usePrices } from "@/lib/prices";
+import { forTarget, housePct } from "@/lib/target";
+import { dayKey } from "@/lib/db";
 import { isLive, minute } from "@/lib/live";
 import { itemResult, isVoid, needsOdds, result } from "@/lib/result";
 
@@ -56,6 +59,7 @@ function Tickets() {
   const [date, setDate] = useState("");
   const [odds, setOdds] = useState("");
   const [stake, setStake] = useState("");
+  const [goal, setGoal] = useState({ odds: 5, floor: 65 });
   const [warn, setWarn] = useState<ReturnType<typeof checkStake>>(null);
 
   const set = (d: Pick[], isAuto = false) => { setDraft(d); setAuto(isAuto); saveDraft(d); };
@@ -91,6 +95,24 @@ function Tickets() {
     } catch { setMsg("Nu am putut genera biletul. Încearcă din nou."); }
   }
 
+  // doar adminul: bilet după cota totală, cu cotele agenției
+  async function byOdds() {
+    setMsg("Se caută...");
+    try {
+      const now = Date.now(), { data, error } = await sb.from("fixtures").select("id, home_name, away_name, kickoff, pred").eq("status", "NS").not("pred", "is", null)
+        .gt("kickoff", new Date(now + 5 * 6e4).toISOString()).lt("kickoff", new Date(now + (hours || 25) * 36e5).toISOString()).order("kickoff").limit(1000);
+      if (error) throw error;
+      const list = (data as Cand[]).filter((m) => hours || dayKey(m.kickoff) === dayKey(now)), prices = await loadPrices(list.map((m) => m.id));
+      let found = forTarget(list, prices, goal.odds, goal.floor, true);
+      const good = found.length > 0;
+      if (!good) found = forTarget(list, prices, goal.odds, goal.floor, false);
+      if (!found.length) return setMsg(`Nu iese un bilet de cota ${goal.odds} cu pronosticuri peste ${goal.floor}%. Alege ${hours ? "un procent mai mic sau altă cotă" : "48h sau un procent mai mic"}.`);
+      set(found.map(({ m, pick, p }) => ({ fixture_id: m.id, pick, probability: p, name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff })), true);
+      setOdds("");
+      setMsg(good ? "Toate au cota peste „merită de la”. Verifică-le la agenție înainte." : "Nu am găsit destule cote bune, așa că unele sunt sub „merită de la”.");
+    } catch { setMsg("Nu am putut genera biletul. Încearcă din nou."); }
+  }
+
   async function save(sure = false) {
     if (draft.some((x) => Date.parse(x.kickoff) <= Date.now()))
       return setMsg("Scoate meciurile care au început deja.");
@@ -114,9 +136,14 @@ function Tickets() {
   const means = useMeans(draft), games = byMatch(draft).map((g) => ({ ...g, p: jointPct(g.legs, means(g.id)) })).sort((a, b) => (b.p ?? 0) - (a.p ?? 0));
   const chance = ticketPct(draft, means), fair = chance ? fairOdds(chance) : 0, all = odd(odds);
   // cotele de la fiecare meci, înmulțite, după ce sunt scrise toate
-  const product = games.length > 1 && games.every((g) => odd(g.legs[0].odds ?? "")) ? games.reduce((s, g) => s * odd(g.legs[0].odds!)!, 1).toFixed(2) : "";
+  // cota scrisă de tine sau, la un singur pronostic pe meci, cea strânsă automat
+  const price = usePrices(draft.map((x) => x.fixture_id), admin);
+  const auto1 = (legs: Pick[]) => legs.length === 1 && legs[0].odds === undefined ? price(legs[0].fixture_id, legs[0].pick) : null;
+  const typed = (legs: Pick[]) => legs[0].odds ?? auto1(legs)?.odds ?? "";
+  const product = games.length > 0 && games.every((g) => odd(typed(g.legs))) ? games.reduce((s, g) => s * odd(typed(g.legs))!, 1).toFixed(2) : "";
   const without = (f: (y: Pick) => boolean) => { const v = ticketPct(draft.filter(f), means); return v === null ? "…" : pct(v); };
-  const drop = (x: Pick) => set(draft.filter((y) => y !== x).map((y) => y.fixture_id === x.fixture_id ? { ...y, odds: undefined } : y), auto);
+  const house = product && games.every((g) => auto1(g.legs)) ? housePct(games.map((g) => odd(typed(g.legs))!)) : null;
+  const drop = (x: Pick) => { if (odds === product) setOdds(""); set(draft.filter((y) => y !== x).map((y) => y.fixture_id === x.fixture_id ? { ...y, odds: undefined } : y), auto); };
 
   const dayOf = (t: any) => new Date(t.created_at).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" });
   const inTab = tickets.filter((t) => result(t) === tab);
@@ -132,6 +159,17 @@ function Tickets() {
       <div className="days">
         {[3, 5, 8, 10, 12, 15].map((n) => <button key={n} onClick={() => generate(n)}>{n} meciuri</button>)}
       </div>
+
+      {admin && <div className="card form" style={{ marginTop: 10 }}>
+        <span><b>După cota totală</b><br /><small className="hint">Cu cotele {HOUSE}. Le vezi doar tu.</small></span>
+        <div className="line">
+          <select aria-label="Cota totală" value={goal.odds} onChange={(e) => setGoal({ ...goal, odds: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }}>
+            {[2, 3, 4, 5, 7, 10, 15, 20, 30, 50].map((n) => <option key={n} value={n}>Cota {n}</option>)}</select>
+          <select aria-label="Procent minim" value={goal.floor} onChange={(e) => setGoal({ ...goal, floor: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }}>
+            {[50, 60, 65, 70, 75, 80].map((n) => <option key={n} value={n}>peste {n}%</option>)}</select>
+        </div>
+        <button className="main" onClick={byOdds}>Generează biletul</button>
+      </div>}
 
       <h2>Biletul în lucru</h2>
       <div className="box">
@@ -150,9 +188,10 @@ function Tickets() {
               {more && <span className="both">{legs.length === 2 ? "Ies amândouă" : `Ies toate ${legs.length}`}: <b className="pct">{p === null ? "…" : `${p}%`}</b>{bad && <small style={{ display: "block", color: "var(--red)" }}>{bad}</small>}</span>}
               {games.length > 1 && <small className="hint" style={{ margin: 0 }}>Fără {more ? "meciul ăsta" : "el"}, ies toate: {without((y) => y.fixture_id !== id)}</small>}
               {admin && !!p && <div className="form" style={{ margin: 0 }}>
-                <input inputMode="decimal" aria-label={`Cota la ${x.name}`} placeholder={`Cota${more ? " împreună" : ""} (merită de la ${fairOdds(p).toFixed(2)})`} value={x.odds ?? ""}
+                <input inputMode="decimal" aria-label={`Cota la ${x.name}`} placeholder={`Cota${more ? " împreună" : ""} (merită de la ${fairOdds(p).toFixed(2)})`} value={typed(legs)}
                   onChange={(e) => set(draft.map((y) => y.fixture_id === id ? { ...y, odds: e.target.value } : y), auto)} />
-                {odd(x.odds ?? "") && <Fair have={odd(x.odds!)!} fair={fairOdds(p)} />}
+                {auto1(legs) && <small className="hint" style={{ margin: 0 }}>{HOUSE}, la {auto1(legs)!.at}</small>}
+                {odd(typed(legs)) && <Fair have={odd(typed(legs))!} fair={fairOdds(p)} />}
               </div>}
             </div>
           );
@@ -160,7 +199,8 @@ function Tickets() {
         {!draft.length && <div className="row">Deschide un meci și apasă + sau generează automat.</div>}
       </div>
       {draft.length > 0 && <p>Șansa estimată să iasă tot biletul: <b>{chance === null ? "…" : `${chance.toFixed(1)}%`}</b> <Ask to="bilete-lungi" />
-        {admin && fair > 0 && <><br />Tot biletul merită de la cota <b>{fair.toFixed(2)}</b></>}</p>}
+        {admin && fair > 0 && <><br />Tot biletul merită de la cota <b>{fair.toFixed(2)}</b></>}
+        {house !== null && <><br />După cotele {HOUSE}, șansa e cam <b>{pct(house)}</b></>}</p>}
       {draft.length > 0 && (logged
         ? <div className="form">
             {admin && product && product !== odds && <button onClick={() => setOdds(product)}>Cotele tale înmulțite: {product}. Pune-o la bilet</button>}

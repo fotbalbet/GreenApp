@@ -4,6 +4,7 @@ import Link from "next/link";
 import { pickLabel } from "@/lib/calcul";
 import { sb } from "@/lib/client";
 import { dayKey } from "@/lib/db";
+import { HOUSE, usePrices } from "@/lib/prices";
 import { loadDrafts, pct, together, useDrafts, type Draft } from "@/lib/drafts";
 import { capOf, choose, fairOdds, FLOOR, longDay, odd, options, type Cand } from "@/lib/maker";
 
@@ -21,6 +22,7 @@ export default function MachetaDraft({ reload }: { reload: () => void }) {
   const [show, setShow] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const price = usePrices(list.map((d) => d.fixture_id), admin);
   useEffect(() => {
     loadDrafts();
     try {
@@ -36,7 +38,8 @@ export default function MachetaDraft({ reload }: { reload: () => void }) {
     try { localStorage.setItem(KEY, JSON.stringify(now)); } catch {}
     return now;
   };
-  const typed = (d: Draft) => odds[d.fixture_id] ?? (d.odds ? String(d.odds) : "");
+  const auto = (d: Draft) => odds[d.fixture_id] === undefined && !d.odds ? price(d.fixture_id, d.pick) : null;
+  const typed = (d: Draft) => odds[d.fixture_id] ?? (d.odds ? String(d.odds) : auto(d)?.odds ?? "");
 
   // meciurile de azi, neîncepute, care nu sunt deja publicate la Macheta
   async function todays(): Promise<Cand[]> {
@@ -95,7 +98,7 @@ export default function MachetaDraft({ reload }: { reload: () => void }) {
     if (list.some(started)) return setMsg("Scoate meciurile care au început deja.");
     const wrong = list.find((d) => typed(d).trim() && !odd(typed(d)));
     if (wrong) return setMsg(`Cota de la ${wrong.fixtures.home_name} nu e bună.`);
-    if (!confirm(`Publici Macheta zilei cu ${list.length} ${list.length === 1 ? "meci" : "meciuri"}? ${show ? "Se văd și cotele scrise de tine." : "Cotele nu se văd."}`)) return;
+    if (!confirm(`Publici Macheta zilei cu ${list.length} ${list.length === 1 ? "meci" : "meciuri"}? ${show ? "Se văd și cotele." : "Cotele nu se văd."}`)) return;
     setBusy(true);
     const { error } = await sb.from("admin_picks").insert(list.map((d) => ({ section: "macheta", fixture_id: d.fixture_id, pick: d.pick,
       probability: d.probability, odds: show ? odd(typed(d)) : null, main: d.main })));
@@ -135,9 +138,10 @@ export default function MachetaDraft({ reload }: { reload: () => void }) {
                 {started(d) && <small style={{ color: "var(--red)" }}>Meciul a început, scoate-l.</small>}
                 <div className="line">
                   <input inputMode="decimal" aria-label={`Cota la ${d.fixtures.home_name}`} placeholder={fair ? `Cota (merită de la ${fair.toFixed(2)})` : "Cota"} value={typed(d)} onChange={(e) => setOdds({ ...odds, [d.fixture_id]: e.target.value })}
-                    onBlur={() => have !== (d.odds === null ? null : Number(d.odds)) && change(d, { odds: have })} />
+                    onBlur={() => odds[d.fixture_id] !== undefined && have !== (d.odds === null ? null : Number(d.odds)) && change(d, { odds: have })} />
                   <button aria-pressed={d.main} onClick={() => change(d, { main: !d.main })}>{d.main ? "La rest" : "Pe cota 2+"}</button>
                 </div>
+                {auto(d) && <small className="hint">{HOUSE}, la {auto(d)!.at}</small>}
                 {have && fair && <small style={{ color: have >= fair ? "var(--top)" : "var(--red)" }}>{have >= fair ? `✓ Cotă bună, merită de la ${fair.toFixed(2)}` : `Cotă mică, merită de la ${fair.toFixed(2)}`}</small>}
               </div>
             );
