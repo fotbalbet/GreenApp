@@ -23,7 +23,7 @@ const when = (d: string) => new Date(d).toLocaleString("ro-RO",
 
 // doar ce trebuie ca să știm dacă a ieșit un pronostic
 const NOW_COLS = "id, home_name, away_name, kickoff, pred, status, elapsed, live_home, live_away, home_ht, away_ht";
-const SCORES = ["status", "kickoff", ...["goals", "ht", "corners", "cards", "shots", "sot", "fouls"].flatMap((k) => [`home_${k}`, `away_${k}`])].join(", ");
+const SCORES = ["status", "kickoff", "half_stats", ...["goals", "ht", "corners", "cards", "shots", "sot", "fouls"].flatMap((k) => [`home_${k}`, `away_${k}`])].join(", ");
 
 // Machetele din lunile trecute (Supabase dă max. 1000 pe cerere)
 async function older() {

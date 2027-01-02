@@ -391,6 +391,8 @@ h2 .sum{float:right;font-weight:400;color:var(--mut)}
 .vs2teams{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;border-top:1px solid var(--line)}.vs2teams span{min-width:0;overflow-wrap:anywhere}
 .vs2teams span:last-child{text-align:right}.vs2teams small{display:block;color:var(--mut)}.vs2teams b:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--top)}.vs2teams span:last-child b:before{background:#cfd9d3}
 
+/* meci amânat sau anulat */
+.row.off .teams{color:var(--mut)}.row.off .time{font-size:12px;width:50px;margin-right:-6px}.row.off img{opacity:.5}
 /* Speciale: rubricile de cote și lunile trecute */
 .bands button{padding:8px 2px;font-weight:700;white-space:nowrap}.bands button small,.two button small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}

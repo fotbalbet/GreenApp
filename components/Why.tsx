@@ -72,12 +72,13 @@ export default function Why({ first, home, away, goals, lines }:
   }
   function lineSteps(l: Line) {
     const what = pick.includes("fouls") ? "faulturi" : pick.includes("sot") ? "șuturi pe poartă" : pick.includes("shots") ? "șuturi" : pick.includes("corners") ? "cornere" : "cartonașe";
-    const team = /^h(corners|cards|shots|sot|fouls)/.test(pick) ? home : /^a(corners|cards|shots|sot|fouls)/.test(pick) ? away : null;
+    const when = pick.includes("htcorners") ? " în prima repriză" : pick.includes("h2corners") ? " în a doua repriză" : "";
+    const team = /^h(ht|h2)?(corners|cards|shots|sot|fouls)/.test(pick) ? home : /^a(ht|h2)?(corners|cards|shots|sot|fouls)/.test(pick) ? away : null;
     return (
       <>
-        <li><b>Ce spun echipele.</b> După ultimele lor meciuri (cel mult 15 fiecare), ne așteptăm în medie la {nr(l.avg)} {what}
-          {team ? ` pentru ${team}` : " în total"}.</li>
-        <li><b>Ce spune liga.</b> {l.mean !== undefined ? <>Media în această competiție e de {nr(l.mean)}{team && (team === home ? " la gazde" : " la oaspeți")}, deci două echipe obișnuite ar trece de {nr(l.line)} cam în {nr(l.league)}% din meciuri.</>
+        <li><b>Ce spun echipele.</b> După ultimele lor meciuri (cel mult 15 fiecare), ne așteptăm în medie la {nr(l.avg)} {what}{when}
+          {team ? ` pentru ${team}` : when ? "" : " în total"}.{when && ` Cam ${when.includes("prima") ? 47 : 53}% din cornere se dau atunci.`}</li>
+        <li><b>Ce spune liga.</b> {l.mean !== undefined ? <>Media{when} în această competiție e de {nr(l.mean)}{team && (team === home ? " la gazde" : " la oaspeți")}, deci două echipe obișnuite ar trece de {nr(l.line)} cam în {nr(l.league)}% din meciuri.</>
           : <>Pragul de {nr(l.line)} e depășit în {nr(l.league)}% din meciurile din această competiție.</>}</li>
         <li><b>Cum iese procentul.</b> 15 meciuri pot păcăli, așa că apropiem cifra echipelor de cea a ligii:
           <Bar name="Doar echipele" v={l.own} on={false} /><Bar name="Doar liga" v={l.league} on={false} /><Bar name="Procentul nostru" v={l.p} on />

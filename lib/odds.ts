@@ -4,7 +4,7 @@ import { CODES } from "@/lib/calcul";
 const FULL: Record<string, string> = { "0.5": "goals_0.5", "1.5": "over15", "2.5": "over25", "3.5": "over35", "4.5": "goals_4.5" };
 const COUNTED: [RegExp, string][] = [
   [/^goals over\/under$/, "goals"], [/^goals over\/under (- )?first half$/, "ht"], [/^goals over\/under (- )?second half$/, "h2"],
-  [/^corners over ?\/?under$/, "corners"], [/^home corners over\/under$/, "hcorners"], [/^away corners over\/under$/, "acorners"],
+  [/^corners over ?\/?under$/, "corners"], [/^total corners \(1st half\)$/, "htcorners"], [/^home corners over\/under$/, "hcorners"], [/^away corners over\/under$/, "acorners"],
   [/^cards over\/under$/, "cards"], [/^home team total cards$/, "hcards"], [/^away team total cards$/, "acards"],
   [/^total shots$/, "shots"], [/^home total shots$/, "hshots"], [/^away total shots$/, "ashots"],
   [/^total shotongoal$/, "sot"], [/^home total shotongoal$/, "hsot"], [/^away total shotongoal$/, "asot"],

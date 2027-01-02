@@ -1,5 +1,5 @@
 import { admin, push, wants } from "@/lib/server";
-import { api, statsRow } from "@/lib/api-football";
+import { api, halfRow, statsRow } from "@/lib/api-football";
 import { result } from "@/lib/result";
 import { remindGame } from "@/lib/game-server";
 
@@ -40,6 +40,16 @@ export async function GET(req: Request) {
       for (const i of items) if (i.fixture_id === f.fixture.id) Object.assign(i.fixtures, row);
     }
   }
+
+  // cornere pe reprize: cifrele de la pauză se cer separat, câte o cerere pe meci
+  const halves = [...new Map(items.filter((i) => /(ht|h2)corners_/.test(i.pick) && !i.fixtures.half_stats && i.fixtures.home_corners != null
+    && now - Date.parse(i.fixtures.kickoff) < 5 * 36e5).map((i) => [i.fixture_id, i.fixtures])).values()].slice(0, 10);
+  for (const f of halves) try {
+    const half_stats = halfRow(await api(`/fixtures/statistics?fixture=${f.id}&half=true`), f);
+    if (!half_stats) continue;
+    await db.from("fixtures").update({ half_stats }).eq("id", f.id);
+    for (const i of items) if (i.fixture_id === f.id) i.fixtures.half_stats = half_stats;
+  } catch (e) { console.error("cornere pe reprize", e); }
 
   // 2. bilet ieșit sau picat
   const ok = await wants("tickets");

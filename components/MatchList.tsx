@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { isLive, minute } from "@/lib/live";
+import { isLive, minute, offLabel } from "@/lib/live";
 import { pickLabel } from "@/lib/calcul";
 import { itemResult } from "@/lib/result";
 import { topPick } from "@/lib/summary";
@@ -35,7 +35,7 @@ export default function MatchList({ matches, news }: { matches: any[]; news?: Re
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  const value = (m: any): number => !m.pred ? 0 : market === "best"
+  const value = (m: any): number => !m.pred || offLabel(m) ? 0 : market === "best"
     ? Math.max(m.pred.home, m.pred.away, m.pred.over25, m.pred.gg) : m.pred[market] ?? 0;
 
   const isFav = (m: any) =>
@@ -55,6 +55,7 @@ export default function MatchList({ matches, news }: { matches: any[]; news?: Re
   // contorul zilei: ce a ieșit din pronosticul ales, la meciurile de pe ecran
   const pickOf = (m: any) => market === "best" ? topPick(m.pred) : market;
   const over = shown.filter((m) => m.home_goals !== null && !isLive(m) && m.pred && !m.pred.lowData && itemResult({ pick: pickOf(m), fixtures: m }) !== null);
+  const on = shown.filter((m) => !offLabel(m)).length;
   const won = over.filter((m) => itemResult({ pick: pickOf(m), fixtures: m })).length;
 
   return (
@@ -94,7 +95,7 @@ export default function MatchList({ matches, news }: { matches: any[]; news?: Re
         </div>
       )}
       {over.length > 0 && <div className="thin">
-        <b>{shown.length} {shown.length === 1 ? "meci" : "meciuri"}</b>
+        <b>{on} {on === 1 ? "meci" : "meciuri"}</b>
         <span>{market !== "best" && `${pickLabel(market)}: `}estimat {Math.round(over.reduce((s, m) => s + m.pred[pickOf(m)], 0) / over.length)}%, ieșit {Math.round(won / over.length * 100)}%</span>
         <em className="ok">✓ {won}</em><em className="no">✕ {over.length - won}</em></div>}
       {!q.trim() && !active && !onlyFav && news /* știrea, deasupra primei ligi; dispare cât timp cauți sau filtrezi */}
@@ -106,21 +107,22 @@ export default function MatchList({ matches, news }: { matches: any[]; news?: Re
               {fav.leagues.includes(id) ? "★" : "☆"}
             </button>
             <span onClick={() => flip(id)} style={{ flex: 1, cursor: "pointer" }}>
-              <Logo type="leagues" id={id} />{names.get(id)} ({list.length})
+              <Logo type="leagues" id={id} />{names.get(id)} ({list.filter((m) => !offLabel(m)).length})
             </span>
             <button onClick={() => flip(id)} aria-expanded={!closed.includes(id)} aria-label="Deschide sau închide liga"
               style={{ padding: "2px 12px" }}>{closed.includes(id) && !q.trim() ? "▸" : "▾"}</button>
           </h2>
           {(!closed.includes(id) || q.trim() !== "") && <div className="box">
-            {[...list].sort((a, b) => byPct ? value(b) - value(a) : Number(isFav(b)) - Number(isFav(a))).map((m) => (
-              <Link key={m.id} href={`/meci/${m.id}`} className="row">
+            {[...list].sort((a, b) => Number(!!offLabel(a)) - Number(!!offLabel(b)) || (byPct ? value(b) - value(a) : Number(isFav(b)) - Number(isFav(a)))).map((m) => (
+              <Link key={m.id} href={`/meci/${m.id}`} className={offLabel(m) ? "row off" : "row"}>
                 <span className="time" style={isLive(m) ? { color: "var(--red)", fontWeight: 700 } : undefined}>
-                  {isLive(m) ? minute(m) : m.home_goals === null ? m.time : "Final"}</span>
+                  {isLive(m) ? minute(m) : offLabel(m) || (m.home_goals === null ? m.time : "Final")}</span>
                 <span className="teams">
                   <Logo type="teams" id={m.home_id} />{m.home_name}<br />
                   <Logo type="teams" id={m.away_id} />{m.away_name}
                   {m.home_goals !== null && !isLive(m) && m.pred && !m.pred.lowData && <After m={m} pick={market === "best" ? topPick(m.pred) : market} />}
-                  {m.home_goals === null && m.pred && <small style={{ display: "block", color: "var(--mut)" }}>
+                  {offLabel(m) && <small style={{ display: "block", color: "var(--mut)" }}>{m.status === "PST" ? "Se rejoacă la o dată nouă" : m.status === "CANC" ? "Nu se mai joacă" : "Meciul a fost întrerupt"}</small>}
+                  {m.home_goals === null && !offLabel(m) && m.pred && <small style={{ display: "block", color: "var(--mut)" }}>
                     1: {Math.round(m.pred.home)}% · X: {Math.round(m.pred.draw)}% · 2: {Math.round(m.pred.away)}%
                     {m.pred.lowData ? " · puține date" : ""}</small>}
                 </span>

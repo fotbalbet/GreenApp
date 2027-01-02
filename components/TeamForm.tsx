@@ -4,7 +4,7 @@ import Link from "next/link";
 import Slide from "@/components/Slide";
 
 type Pair = [number, number]; // ea, adversara
-export type Game = { id: number; home: boolean; rival: string; score: string; date: string; goals: Pair; ht: Pair | null; corners: Pair | null; cards: Pair | null; shots: Pair | null; sot: Pair | null };
+export type Game = { id: number; home: boolean; rival: string; score: string; date: string; goals: Pair; ht: Pair | null; corners: Pair | null; half: Pair | null; cards: Pair | null; shots: Pair | null; sot: Pair | null };
 type Kind = "goals" | "corners" | "cards" | "shots";
 
 const SIDES = [["all", "Toate"], ["home", "Acasă"], ["away", "Deplasare"]] as const;
@@ -60,6 +60,9 @@ export default function TeamForm({ name, games }: { name: string; games: Game[] 
               {row("Ambele au marcat", (g) => g.goals[0] > 0 && g.goals[1] > 0)}
               {list.some((g) => g.ht) && row("Gol în prima repriză", (g) => g.ht![0] + g.ht![1] > 0, list.filter((g) => g.ht))}</>}
           </div>
+          {kind === "corners" && list.filter((g) => g.half).length >= 3 && <>
+            <h2>Cornere în prima repriză, ambele echipe</h2>
+            <div className="box">{[3.5, 4.5, 5.5].map((x) => row(`Peste ${x}`, (g) => g.half![0] + g.half![1] > x, list.filter((g) => g.half)))}</div></>}
           <h2>Doar {name}</h2>
           <div className="box">
             {L.own.map((x) => row(`Peste ${x}`, (g) => g[kind]![0] > x))}

@@ -6,7 +6,7 @@ import { db, dayKey, hour, TZ } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-const COLUMNS = ["id", "league_id", "kickoff", "status", ...["id", "name", "goals", "ht", "corners", "cards", "shots", "sot"].flatMap((k) => [`home_${k}`, `away_${k}`])].join(", ");
+const COLUMNS = ["id", "league_id", "kickoff", "status", "half_corners:half_stats->corners", ...["id", "name", "goals", "ht", "corners", "cards", "shots", "sot"].flatMap((k) => [`home_${k}`, `away_${k}`])].join(", ");
 
 // Pagina unei echipe: ce a făcut în ultimele meciuri din liga ei și ce urmează
 export default async function Team({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ liga?: string }> }) {
@@ -36,7 +36,7 @@ export default async function Team({ params, searchParams }: { params: Promise<{
     const real = x.home_shots + x.away_shots > 0;
     return { id: x.id, home, rival: x[them + "name"], score: `${x.home_goals}-${x.away_goals}`,
       date: new Date(x.kickoff).toLocaleDateString("ro-RO", { timeZone: TZ, day: "numeric", month: "short" }).replace(".", ""),
-      goals: pair("goals")!, ht: pair("ht"), corners: pair("corners"), cards: pair("cards"), shots: real ? pair("shots") : null, sot: real ? pair("sot") : null };
+      goals: pair("goals")!, ht: pair("ht"), corners: pair("corners"), half: x.half_corners ? (home ? x.half_corners : [x.half_corners[1], x.half_corners[0]]) : null, cards: pair("cards"), shots: real ? pair("shots") : null, sot: real ? pair("sot") : null };
   });
 
   return (

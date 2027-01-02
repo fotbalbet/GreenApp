@@ -101,6 +101,9 @@ export function pickLabel(k: string): string {
   const what: Record<string, string> = {
     goals: "goluri", ht: "goluri în prima repriză", h2: "goluri în a doua repriză", corners: "cornere", cards: "cartonașe", hcards: "cartonașe gazde", acards: "cartonașe oaspeți",
     hcorners: "cornere gazde", acorners: "cornere oaspeți",
+    htcorners: "cornere în prima repriză", h2corners: "cornere în a doua repriză",
+    hhtcorners: "cornere gazde în prima repriză", ahtcorners: "cornere oaspeți în prima repriză",
+    hh2corners: "cornere gazde în a doua repriză", ah2corners: "cornere oaspeți în a doua repriză",
     shots: "șuturi", hshots: "șuturi gazde", ashots: "șuturi oaspeți",
     sot: "șuturi pe poartă", hsot: "șuturi pe poartă gazde", asot: "șuturi pe poartă oaspeți",
     fouls: "faulturi", hfouls: "faulturi gazde", afouls: "faulturi oaspeți" };
@@ -175,27 +178,38 @@ export function shotLines(all: any[], home: number, away: number, kind: ShotKind
   return perTeam(all, home, away, kind, { total: SHOT_LINES[kind].total, home: SHOT_LINES[kind].team, away: SHOT_LINES[kind].team });
 }
 export const cornerLines = (all: any[], home: number, away: number) => perTeam(all, home, away, "corners", { total: [], ...CORNER_LINES });
-function perTeam(all: any[], home: number, away: number, kind: ShotKind | "corners", want: Record<"total" | "home" | "away", readonly number[]>) {
+// Cornere pe reprize: aceeași medie, împărțită. Verificat pe 6.118 meciuri reale din sezonul 2026-27:
+// 47% din cornere sunt până la pauză; o valoare separată pe ligă sau pe echipă nu a ieșit mai bine.
+export const HT_CORNERS = 0.47;
+export const HALF_CORNERS = {
+  ht: { total: [2.5, 3.5, 4.5, 5.5], home: [1.5, 2.5, 3.5], away: [0.5, 1.5, 2.5] },
+  h2: { total: [3.5, 4.5, 5.5, 6.5], home: [1.5, 2.5, 3.5], away: [1.5, 2.5, 3.5] },
+} as const;
+const HALF_SPREAD = { ht: { total: 1.1, team: 1.25 }, h2: { total: 1.2, team: 1.4 } };
+export const halfCorners = (all: any[], home: number, away: number, half: "ht" | "h2") =>
+  perTeam(all, home, away, "corners", HALF_CORNERS[half], half === "ht" ? HT_CORNERS : 1 - HT_CORNERS, HALF_SPREAD[half]);
+function perTeam(all: any[], home: number, away: number, kind: ShotKind | "corners", want: Record<"total" | "home" | "away", readonly number[]>, part = 1, spread: { total: number; team: number } = SPREAD[kind]) {
   const list = all.filter((m) => m["home_" + kind] != null && m["away_" + kind] != null
     && (kind === "corners" || kind === "fouls" ? m["home_" + kind] + m["away_" + kind] > 0 : m.home_shots + m.away_shots > 0));
   const pull = TEAM_PULL[kind];
   if (list.length < 40) return null;
   const H = list.map((m) => m["home_" + kind] as number), A = list.map((m) => m["away_" + kind] as number);
-  const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length, mh = mean(H), ma = mean(A);
+  const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length, all_h = mean(H), all_a = mean(A);
   // de câte ori mai mult decât media ligii trage echipa (own) sau adversarii ei, ținând cont de acasă/deplasare
   const rate = (team: number, own: boolean) => {
     const v = list.filter((m) => m.home_id === team || m.away_id === team).slice(0, 15);
     if (v.length < 5) return null;
     let got = 0, exp = 0;
-    for (const m of v) { const h = (m.home_id === team) === own; got += m[(h ? "home_" : "away_") + kind]; exp += h ? mh : ma; }
+    for (const m of v) { const h = (m.home_id === team) === own; got += m[(h ? "home_" : "away_") + kind]; exp += h ? all_h : all_a; }
     return { raw: got / exp, used: (v.length * (got / exp) + pull) / (v.length + pull) };
   };
   const a = rate(home, true), b = rate(away, false), c = rate(away, true), d = rate(home, false);
   if (!a || !b || !c || !d) return null;
   const over = (mu: number, spread: number, line: number) => mu <= 0 ? 0 : 1 - spreadDist(mu, spread, Math.floor(line)).reduce((s, x) => s + x, 0);
   const make = (used: number, raw: number, mean: number, who: "total" | "team", lines: readonly number[]) => lines.map((line) => ({
-    line, p: pct(over(used, SPREAD[kind][who], line)), own: pct(over(raw, SPREAD[kind][who], line)),
-    league: pct(over(mean, SPREAD[kind][who], line)), avg: used, mean }));
+    line, p: pct(over(used, spread[who], line)), own: pct(over(raw, spread[who], line)),
+    league: pct(over(mean, spread[who], line)), avg: used, mean }));
+  const mh = part * all_h, ma = part * all_a; // part = ce rămâne dintr-o repriză
   const h = mh * a.used * b.used, w = ma * c.used * d.used, h0 = mh * a.raw * b.raw, w0 = ma * c.raw * d.raw;
   return { total: make(h + w, h0 + w0, mh + ma, "total", want.total), home: make(h, h0, mh, "team", want.home), away: make(w, w0, ma, "team", want.away) };
 }
@@ -260,6 +274,7 @@ export const CODES: string[] = [
   ...lines("goals", [0.5, 1.5, 2.5, 3.5, 4.5]), ...lines("ugoals", UNDER), ...Object.keys(LABELS), "ht_3.5", ...lines("h2", [0.5, 1.5, 2.5]),
   ...lines("corners", [7.5, 8.5, 9.5, 10.5, 11.5, 12.5]), ...lines("cards", [2.5, 3.5, 4.5, 5.5, 6.5]),
   ...lines("hcorners", [...CORNER_LINES.home]), ...lines("acorners", [...CORNER_LINES.away]),
+  ...(["ht", "h2"] as const).flatMap((k) => [...lines(k + "corners", [...HALF_CORNERS[k].total]), ...lines(`h${k}corners`, [...HALF_CORNERS[k].home]), ...lines(`a${k}corners`, [...HALF_CORNERS[k].away])]),
   "hcards_1.5", "acards_1.5", ...RANGE_CODES, ...COMBO_CODES,
   ...(["shots", "sot", "fouls"] as const).flatMap((k) => [...lines(k, [...SHOT_LINES[k].total]), ...lines("h" + k, [...SHOT_LINES[k].team]), ...lines("a" + k, [...SHOT_LINES[k].team])]),
 ];

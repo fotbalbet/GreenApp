@@ -14,7 +14,7 @@ import { odd } from "@/lib/maker";
 import { HOUSE, usePrices } from "@/lib/prices";
 import { periodName } from "@/components/BankStats";
 import { isLive, minute } from "@/lib/live";
-import { isVoid, itemResult, result } from "@/lib/result";
+import { isPostponed, isVoid, itemResult, result } from "@/lib/result";
 import { badMix, byMatch, ticketPct } from "@/lib/ticket";
 
 const day = (d: string) => new Date(d).toLocaleDateString("ro-RO", { timeZone: TZ, day: "numeric", month: "short" }).replace(".", "");
@@ -27,7 +27,7 @@ const outcome = (t: Special) => result({ ticket_items: t.special_items });
 const legs = (l: SpecialItem[]) => l.map((i) => ({ ...i, probability: Number(i.probability ?? 100) }));
 const chance = (l: SpecialItem[]) => ticketPct(legs(l), (id) => l.find((i) => i.fixture_id === id)?.fixtures.pred);
 
-const COLS = "id, home_name, away_name, kickoff, status, elapsed, live_home, live_away, " + ["goals", "ht", "corners", "cards", "shots", "sot", "fouls"].flatMap((k) => [`home_${k}`, `away_${k}`]).join(", ");
+const COLS = "id, home_name, away_name, kickoff, status, elapsed, live_home, live_away, half_stats, " + ["goals", "ht", "corners", "cards", "shots", "sot", "fouls"].flatMap((k) => [`home_${k}`, `away_${k}`]).join(", ");
 const RECENT = 35; // zile; ce e mai vechi nu se mai schimbă, deci se ia o singură dată
 const tickets = (cols: string) => sb.from("special_tickets").select(`*, special_items(*, fixtures(${cols}))`).eq("status", "published");
 async function older(before: string) {
@@ -123,7 +123,7 @@ function Card({ t, admin, reload, say }: { t: Special; admin: boolean; reload: (
           {r === "won" ? <em className="ok">✓ Ieșit</em> : r === "lost" ? <em className="no">✕ Pierdut</em> : r === "void" ? <em>Anulat</em> : <em>⏳ {hit} din {items.length}</em>}</div>
         <h2 style={{ fontSize: 19, color: "var(--ink)", margin: "8px 0 4px" }}>{t.title}</h2>
         {byMatch(items).map(({ id, legs: l }) => {
-          const f = l[0].fixtures, more = l.length > 1, mark = (i: SpecialItem) => { const x = itemResult(i); return isVoid(f) ? "anulat" : x === null ? "⏳" : x ? "✅" : "❌"; };
+          const f = l[0].fixtures, more = l.length > 1, mark = (i: SpecialItem) => { const x = itemResult(i); return isVoid(f) ? "anulat" : isPostponed(f) ? "amânat" : x === null ? "⏳" : x ? "✅" : "❌"; };
           const what = (i: SpecialItem) => <>{pickLabel(i.pick)}{i.probability != null && <> · <b className="pct">{i.probability}%</b></>}</>;
           return (
             <Link href={`/meci/${id}`} className="sitem" key={id} style={more ? { display: "block" } : undefined}>

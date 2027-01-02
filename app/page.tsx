@@ -16,7 +16,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const q = (await searchParams).d;
   const d = q && /^\d{4}-\d{2}-\d{2}$/.test(q) && !Number.isNaN(Date.parse(q)) ? q : today;
   const start = Date.parse(d + "T00:00:00Z");
-  const { data, error } = await db().from("fixtures").select("*, leagues(name, country)")
+  const { data, error } = await db().from("fixtures").select("id, league_id, kickoff, status, elapsed, home_id, home_name, away_id, away_name, home_goals, away_goals, live_home, live_away, pred, leagues(name, country)")
     .gte("kickoff", new Date(start - 4 * 36e5).toISOString())
     .lt("kickoff", new Date(start + 864e5).toISOString())
     .order("league_id").order("kickoff");
@@ -26,7 +26,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
     .gt("created_at", new Date(Date.now() - 7 * 864e5).toISOString())
     .order("created_at", { ascending: false }).limit(1)).data?.[0];
 
-  const matches = data.filter((m) => dayKey(m.kickoff) === d)
+  const matches = (data as any[]).filter((m) => dayKey(m.kickoff) === d)
     .map((m) => ({ ...m, time: hour(m.kickoff), title: `${m.leagues.country}: ${m.leagues.name}` }));
 
   const lesson = LESSONS[Math.floor(Date.parse(today) / 864e5) % LESSONS.length]; // alta în fiecare zi

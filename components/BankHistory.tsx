@@ -5,7 +5,7 @@ import { sb } from "@/lib/client";
 import { lei } from "@/lib/bank";
 import { pickLabel } from "@/lib/calcul";
 import { dayKey, TZ } from "@/lib/db";
-import { isVoid, itemResult, needsOdds, profit, result } from "@/lib/result";
+import { isPostponed, isVoid, itemResult, needsOdds, profit, result } from "@/lib/result";
 
 const MARK = { won: "✅", lost: "❌", void: "anulat", open: "⏳" };
 const sign = (x: number) => (x > 0 ? "+" : "") + lei(x);
@@ -13,6 +13,7 @@ const dayName = (d: string) => d === dayKey(Date.now()) ? "Azi" : d === dayKey(D
   : new Date(d + "T12:00:00Z").toLocaleDateString("ro-RO", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
 const mark = (i: any) => {
   if (isVoid(i.fixtures)) return "anulat";
+  if (isPostponed(i.fixtures)) return "amânat";
   const r = itemResult(i);
   return r === null ? "⏳" : r ? "✅" : "❌";
 };

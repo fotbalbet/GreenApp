@@ -18,7 +18,8 @@ import Why from "@/components/Why";
 import Ask from "@/components/Ask";
 import type { Slug } from "@/lib/lessons";
 import { itemResult } from "@/lib/result";
-import { train, predict, totals, teamCards, shotLines, cornerLines, pickPct, UNDER, LABELS } from "@/lib/calcul";
+import { offLabel } from "@/lib/live";
+import { train, predict, totals, teamCards, shotLines, cornerLines, halfCorners, pickPct, UNDER, LABELS } from "@/lib/calcul";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,13 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   });
   const tc = cornerLines(past, m.home_id, m.away_id);
   const teamCorners = { kind: "corners", title: "Cornere pe echipe", groups: tc && ([["h", m.home_name, tc.home], ["a", m.away_name, tc.away]] as const) };
-  const folds = [teamCorners, ...shots];
+  // cornere pe reprize
+  const halves = (["ht", "h2"] as const).flatMap((k) => {
+    const x = halfCorners(past, m.home_id, m.away_id, k), when = k === "ht" ? "Prima repriză" : "A doua repriză";
+    return x ? [[k, when, x.total], [`h${k}`, `${when}, ${m.home_name}`, x.home], [`a${k}`, `${when}, ${m.away_name}`, x.away]] as const : [];
+  });
+  const halfCorner = { kind: "corners", title: "Cornere pe reprize", groups: halves.length ? halves : null };
+  const folds = [teamCorners, halfCorner, ...shots];
   // toate pronosticurile posibile, cel mai mare procent primul (fără șuturi: pragurile lor mici ar fi mereu primele)
   const best = bestThree([
     ...(p && !p.lowData ? Object.keys(LABELS).map((k) => ({ pick: k, p: p[k as keyof typeof LABELS] })) : []),
@@ -83,8 +90,9 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       <div className="box">{rows.length ? rows : <Row a="Date insuficiente momentan" b="" />}</div></section>;
   };
   const fold = ({ kind, title, groups }: (typeof folds)[number]) => (
-    <details className="fold" key={kind}>
-      <summary><span><b>{title}</b><small>{!groups ? "Date insuficiente momentan" : kind === "corners" ? `Gazdele cam ${groups[0][2][0].avg.toFixed(1)}, oaspeții cam ${groups[1][2][0].avg.toFixed(1)}`
+    <details className="fold" key={title}>
+      <summary><span><b>{title}</b><small>{!groups ? "Date insuficiente momentan" : title === halfCorner.title ? `Prima cam ${groups[0][2][0].avg.toFixed(1)}, a doua cam ${groups[3][2][0].avg.toFixed(1)}`
+        : kind === "corners" ? `Gazdele cam ${groups[0][2][0].avg.toFixed(1)}, oaspeții cam ${groups[1][2][0].avg.toFixed(1)}`
         : `Ne așteptăm la cam ${groups[0][2][0].avg.toFixed(1)} în total`}</small></span></summary>
       {groups?.map(([side, name, lines]) => (
         <section key={side}>
@@ -92,7 +100,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
           {lines.map((x) => pickRow(`${side}${kind}_${x.line}`, `Peste ${x.line}`, x.p))}
         </section>
       ))}
-      {groups && <small className="hint" style={{ padding: "0 12px 12px" }}>{kind === "corners" ? "Contează cornerele executate în tot meciul." : `Agențiile pot număra ${kind === "fouls" ? "faulturile" : "șuturile"} puțin diferit.`}</small>}
+      {groups && <small className="hint" style={{ padding: "0 12px 12px" }}>{title === halfCorner.title ? "Rezultatul apare la câteva minute sau ore după meci, când primim cifrele de la pauză." : kind === "corners" ? "Contează cornerele executate în tot meciul." : `Agențiile pot număra ${kind === "fouls" ? "faulturile" : "șuturile"} puțin diferit.`}</small>}
     </details>
   );
 
@@ -112,6 +120,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
 
       {isLive(m) && <p className="when" style={{ color: "var(--red)", fontWeight: 700, fontSize: 22 }}>
         {minute(m)} · {m.live_home}-{m.live_away}</p>}
+      {offLabel(m) && <p className="when"><b>{offLabel(m)}.</b> {m.status === "PST" ? "Se rejoacă la o dată nouă. Procentele de mai jos sunt orientative." : m.status === "CANC" ? "Meciul nu se mai joacă." : "Meciul a fost întrerupt."}</p>}
       <LiveRefresh />
 
       <Standings m={m} />
@@ -154,6 +163,7 @@ export default async function Match({ params }: { params: Promise<{ id: string }
 
       {section("Cornere", [["Cornere", ""]])}
       {fold(teamCorners)}
+      {fold(halfCorner)}
       {section("Cartonașe", [["Cartonașe", ""], ["Cartonașe gazde", ` ${m.home_name}`], ["Cartonașe oaspeți", ` ${m.away_name}`]])}
       <h2 id="s-suturi">Șuturi și faulturi</h2>
       {shots.map(fold)}

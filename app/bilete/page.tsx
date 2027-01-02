@@ -16,11 +16,12 @@ import { HOUSE, loadPrices, usePrices } from "@/lib/prices";
 import { forTarget, housePct } from "@/lib/target";
 import { dayKey } from "@/lib/db";
 import { isLive, minute } from "@/lib/live";
-import { itemResult, isVoid, needsOdds, result } from "@/lib/result";
+import { itemResult, isPostponed, isVoid, needsOdds, result } from "@/lib/result";
 
 const when = (d: string) => new Date(d).toLocaleString("ro-RO", { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const mark = (i: any) => {
   if (isVoid(i.fixtures)) return "anulat";
+  if (isPostponed(i.fixtures)) return "amânat";
   const r = itemResult(i);
   return r === null ? "⏳" : r ? "✅" : "❌";
 };

@@ -1,4 +1,4 @@
-import { HT_SHARE, poisson } from "@/lib/calcul";
+import { HT_CORNERS, HT_SHARE, poisson } from "@/lib/calcul";
 import { itemResult } from "@/lib/result";
 
 // Mai multe pronosticuri pe același meci. Nu se pot înmulți pur și simplu: golurile, șuturile și cornerele se leagă între ele.
@@ -23,8 +23,8 @@ const DIM = 12, DRAWS = 20000;
 
 // un pronostic pe statistici: ce numără și pentru cine; null = e pe goluri
 const stat = (pick: string) => {
-  const r = /^([ha]?)(corners|cards|shots|sot|fouls)_/.exec(pick);
-  return r && { side: r[1], k: KINDS.indexOf(r[2]) };
+  const r = /^([ha]?)(ht|h2)?(corners|cards|shots|sot|fouls)_/.exec(pick);
+  return r && { side: r[1], half: r[2], k: KINDS.indexOf(r[3]) };
 };
 
 // inversa distribuției normale (Acklam), suficient de exactă aici
@@ -43,7 +43,7 @@ function inv(p: number): number {
 }
 
 // 20.000 de meciuri simulate, aceleași de fiecare dată, ca procentul să nu se schimbe singur
-let cache: { z: Float32Array; u: Float32Array } | null = null;
+let cache: { z: Float32Array; u: Float32Array; e: Float32Array } | null = null;
 function draws() {
   if (cache) return cache;
   const R = Array.from({ length: DIM }, (_, i) => Array.from({ length: DIM }, (_, j) => (i % 2 === j % 2 ? SAME : OTHER)[i >> 1][j >> 1]));
@@ -60,7 +60,9 @@ function draws() {
     for (let i = 0; i < DIM; i++) { let s = 0; for (let j = 0; j <= i; j++) s += L[i][j] * e[j]; z[n * DIM + i] = s; }
     u[n * 2] = rnd(); u[n * 2 + 1] = rnd();
   }
-  return (cache = { z, u });
+  // partea din cornerele unei reprize care nu se vede în totalul meciului
+  const half = new Float32Array(DRAWS * 2).map(() => inv(rnd()));
+  return (cache = { z, u, e: half });
 }
 
 // șansa să dea i goluri în prima repriză și j în a doua, pentru o echipă
@@ -103,14 +105,15 @@ function compute(legs: Leg[], pred: { lh: number; la: number } | null | undefine
   if (!stats.length) return round(onlyGoals * 100);
   if (goals.length && onlyGoals === 0) return 0;
 
-  const { z, u } = draws();
+  const { z, u, e } = draws();
+  const A1 = Math.sqrt(HT_CORNERS), A2 = Math.sqrt(1 - HT_CORNERS);
   const cum = (l: number) => { let s = 0; return poisson(l, 16).map((p) => inv(Math.min(1, s += p))); };
   const ch = goals.length ? cum(pred!.lh) : [], ca = goals.length ? cum(pred!.la) : [];
   const split = [...Array(17)].map((_, n) => { // câte din n goluri cad în prima repriză
     let s = 0, c = (1 - HT_SHARE) ** n;
     return [...Array(n + 1)].map((_, k) => { s += c; c *= ((n - k) / (k + 1)) * (HT_SHARE / (1 - HT_SHARE)); return s; });
   });
-  const need = stats.map((l) => { const { side, k } = stat(l.pick)!; return { side, i: k * 2, sd: Math.sqrt(2 + 2 * OTHER[k][k]), from: inv(1 - l.probability / 100) }; });
+  const need = stats.map((l) => { const { side, half, k } = stat(l.pick)!; return { side, half, i: k * 2, sd: Math.sqrt(2 + 2 * OTHER[k][k]), from: inv(1 - l.probability / 100) }; });
   const draw = (x: number, c: number[], half: number) => {
     let n = 0; while (n < 16 && x > c[n]) n++;
     let ht = 0; while (ht < n && half > split[n][ht]) ht++;
@@ -119,7 +122,12 @@ function compute(legs: Leg[], pred: { lh: number; la: number } | null | undefine
   let both = 0, onlyG = 0, onlyS = 0;
   for (let n = 0; n < DRAWS; n++) {
     const o = n * DIM;
-    const s = need.every(({ side, i, sd, from }) => (side === "h" ? z[o + i] : side === "a" ? z[o + i + 1] : (z[o + i] + z[o + i + 1]) / sd) > from);
+    const s = need.every(({ side, half, i, sd, from }) => {
+      const v = side === "h" ? z[o + i] : side === "a" ? z[o + i + 1] : (z[o + i] + z[o + i + 1]) / sd;
+      if (!half) return v > from;
+      const own = side === "h" ? e[n * 2] : side === "a" ? e[n * 2 + 1] : (e[n * 2] + e[n * 2 + 1]) / Math.SQRT2;
+      return (half === "ht" ? A1 * v + A2 * own : A2 * v - A1 * own) > from;
+    });
     const g = !goals.length || ok(draw(z[o], ch, u[n * 2]), draw(z[o + 1], ca, u[n * 2 + 1]));
     if (s) onlyS++; if (g) onlyG++; if (s && g) both++;
   }

@@ -37,6 +37,13 @@ export function itemResult(i: any): boolean | null {
     if (f.home_ht == null || f.away_ht == null) return null;
     return f.home_goals + f.away_goals - f.home_ht - f.away_ht > Number(line);
   }
+  const part = /^([ha]?)(ht|h2)corners$/.exec(kind); // cornere într-o repriză; cele din prima vin separat, la câteva ore după meci
+  if (part) {
+    const first = f.half_stats?.corners, all = [f.home_corners, f.away_corners];
+    if (!first || all[0] == null || all[1] == null) return null;
+    const v = [0, 1].map((i) => part[2] === "ht" ? first[i] : all[i] - first[i]);
+    return (part[1] === "h" ? v[0] : part[1] === "a" ? v[1] : v[0] + v[1]) > Number(line);
+  }
   const one = /^([ha])(corners|cards|shots|sot|fouls)$/.exec(kind); // o singură echipă
   if (one) {
     const v = f[(one[1] === "h" ? "home_" : "away_") + one[2]];
@@ -57,6 +64,9 @@ export function result(t: any): "won" | "lost" | "void" | "open" {
   // un meci anulat scade cota: biletul cu bani așteaptă cota recalculată de agenție
   return played.length < items.length && t.odds ? "open" : "won";
 }
+
+// amânat, fără să știm încă noua dată
+export const isPostponed = (f: any): boolean => f?.status === "PST";
 
 // restul selecțiilor au ieșit, dar un meci a fost anulat
 export const needsOdds = (t: any): boolean => {

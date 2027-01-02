@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import NewsForm from "@/components/NewsForm";
+import StoryTools from "@/components/StoryTools";
 import Share from "@/components/Share";
 import { db } from "@/lib/db";
 import { newsDate, newsImage, type News } from "@/lib/news";
@@ -35,8 +36,10 @@ export default async function Article({ params }: Props) {
       <small className="hint">{newsDate(n.created_at)}</small>
       {n.image && <img src={newsImage(n.image)} alt="" />}
       <p>{n.body}</p>
+      {n.auto && <Link href={`/meci/${n.auto.fixture}`} className="card" style={{ display: "block", marginBottom: 12 }}><b>Vezi procentele meciului ›</b></Link>}
       <Share title={n.title} />
-      <NewsForm key={n.id} item={{ id: n.id, title: n.title, body: n.body }} />
+      <StoryTools key="poza" id={n.id} title={n.title} body={n.body} image={n.image && newsImage(n.image)} auto={!!n.auto} />
+      <NewsForm key={`f${n.title}`} item={{ id: n.id, title: n.title, body: n.body }} />
     </article>
   );
 }

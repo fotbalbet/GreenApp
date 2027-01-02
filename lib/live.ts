@@ -5,3 +5,6 @@ export const isLive = (m: any) =>
 
 export const minute = (m: any) =>
   m.status === "HT" ? "Pauză" : m.status === "P" ? "Pen." : `${m.elapsed ?? ""}'`;
+
+// amânat, anulat sau întrerupt: nu se mai joacă la ora din listă
+export const offLabel = (m: any) => m.home_goals !== null && m.home_goals !== undefined ? "" : ({ PST: "Amânat", CANC: "Anulat", ABD: "Oprit", SUSP: "Oprit" } as Record<string, string>)[m.status] ?? "";
