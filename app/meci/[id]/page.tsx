@@ -4,6 +4,9 @@ import { db, history, dayKey, hour } from "@/lib/db";
 import { TeamStar } from "@/components/fav";
 import TeamStats from "@/components/TeamStats";
 import LiveRefresh from "@/components/LiveRefresh";
+import LiveStats from "@/components/LiveStats";
+import LiveOdds from "@/components/LiveOdds";
+import { freshStats, finalStats } from "@/lib/live-stats";
 import { isLive, minute } from "@/lib/live";
 import FaceToFace from "@/components/FaceToFace";
 import Standings from "@/components/Standings";
@@ -40,8 +43,10 @@ export default async function Match({ params }: { params: Promise<{ id: string }
   if (!Number.isInteger(id)) notFound();
   const { data: m } = await db().from("fixtures").select("*").eq("id", id).maybeSingle();
   if (!m) notFound();
+  const on = isLive(m);
+  const [all, now] = await Promise.all([history(m.league_id), on ? freshStats(m) : finalStats(m)]);
   // doar meciuri de dinaintea acestuia
-  const past = (await history(m.league_id)).filter((x) => x.kickoff < m.kickoff);
+  const past = all.filter((x) => x.kickoff < m.kickoff);
   const model = train(past);
   const p = predict(model, m.home_id, m.away_id);
   const extra = [
@@ -118,10 +123,18 @@ export default async function Match({ params }: { params: Promise<{ id: string }
       <p className="when">{dayKey(m.kickoff).split("-").reverse().join(".")}, {hour(m.kickoff)}
         {m.home_goals !== null && ` · ${m.home_goals}-${m.away_goals}`}</p>
 
-      {isLive(m) && <p className="when" style={{ color: "var(--red)", fontWeight: 700, fontSize: 22 }}>
+      {on && <p className="when" style={{ color: "var(--red)", fontWeight: 700, fontSize: 22 }}>
         {minute(m)} · {m.live_home}-{m.live_away}</p>}
       {offLabel(m) && <p className="when"><b>{offLabel(m)}.</b> {m.status === "PST" ? "Se rejoacă la o dată nouă. Procentele de mai jos sunt orientative." : m.status === "CANC" ? "Meciul nu se mai joacă." : "Meciul a fost întrerupt."}</p>}
       <LiveRefresh />
+      {(now || (on && m.pred?.lh)) && <>
+        <h2>{on ? "Statistici live" : "Statisticile meciului"}</h2>
+        <div className="box">
+          <LiveStats stats={now} home={m.home_name} away={m.away_name} />
+          {on && <LiveOdds m={{ ...m, live_stats: now }} home={m.home_name} away={m.away_name} />}
+        </div>
+        {on && <small className="hint">Cifrele se actualizează cam la un minut.</small>}
+      </>}
 
       <Standings m={m} />
       <FaceToFace m={m} past={past} />

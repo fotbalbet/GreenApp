@@ -14,6 +14,14 @@ export default function MatchList({ matches, news }: { matches: any[]; news?: Re
   const [q, setQ] = useState("");
   const [league, setLeague] = useState(0);
   const [onlyFav, setOnlyFav] = useState(false);
+  // „Live” rămâne apăsat și după ce intri pe un meci și te întorci; dacă nu se joacă nimic, lista e cea obișnuită
+  const [wantLive, setWantLive] = useState(false);
+  useEffect(() => { try { setWantLive(sessionStorage.getItem("only-live") === "1"); } catch {} }, []);
+  const playing = matches.filter(isLive).length, onlyLive = wantLive && playing > 0;
+  const flipLive = () => {
+    setWantLive(!onlyLive);
+    try { sessionStorage.setItem("only-live", onlyLive ? "0" : "1"); } catch {}
+  };
   // ligile închise se țin minte pe dispozitiv
   const [closed, setClosed] = useState<number[]>([]);
   useEffect(() => {
@@ -42,7 +50,7 @@ export default function MatchList({ matches, news }: { matches: any[]; news?: Re
     fav.leagues.includes(m.league_id) || fav.teams.includes(m.home_id) || fav.teams.includes(m.away_id);
   const names = new Map<number, string>(matches.map((m) => [m.league_id, m.title]));
   const shown = matches.filter((m) =>
-    (!league || m.league_id === league) && (!min || value(m) >= min) && (!onlyFav || isFav(m)) &&
+    (!league || m.league_id === league) && (!min || value(m) >= min) && (!onlyFav || isFav(m)) && (!onlyLive || isLive(m)) &&
     plain(`${m.home_name} ${m.away_name}`).includes(plain(q.trim())));
 
   const groups = new Map<number, any[]>();
@@ -62,6 +70,7 @@ export default function MatchList({ matches, news }: { matches: any[]; news?: Re
     <>
       <div className="find">
         <input type="search" placeholder="Caută echipă" aria-label="Caută echipă" value={q} onChange={(e) => setQ(e.target.value)} />
+        {playing > 0 && <button aria-label={`Doar meciurile live: ${playing}`} aria-pressed={onlyLive} className={onlyLive ? "lv on" : "lv"} onClick={flipLive}><i aria-hidden />Live {playing}</button>}
         <button aria-label="Doar favorite" title="Doar favorite" aria-pressed={onlyFav} className={onlyFav ? "on" : ""} onClick={() => setOnlyFav(!onlyFav)}>{onlyFav ? "★" : "☆"}</button>
         <button className={active ? "on" : ""} onClick={() => setOpen(true)}>Filtre{active > 0 && ` · ${active}`}</button>
       </div>
@@ -98,7 +107,7 @@ export default function MatchList({ matches, news }: { matches: any[]; news?: Re
         <b>{on} {on === 1 ? "meci" : "meciuri"}</b>
         <span>{market !== "best" && `${pickLabel(market)}: `}estimat {Math.round(over.reduce((s, m) => s + m.pred[pickOf(m)], 0) / over.length)}%, ieșit {Math.round(won / over.length * 100)}%</span>
         <em className="ok">✓ {won}</em><em className="no">✕ {over.length - won}</em></div>}
-      {!q.trim() && !active && !onlyFav && news /* știrea, deasupra primei ligi; dispare cât timp cauți sau filtrezi */}
+      {!q.trim() && !active && !onlyFav && !onlyLive && news /* știrea, deasupra primei ligi; dispare cât timp cauți sau filtrezi */}
       {!shown.length && <p>Niciun meci pentru filtrele alese.</p>}
       {sorted.map(([id, list]) => (
         <section key={id}>
@@ -110,9 +119,9 @@ export default function MatchList({ matches, news }: { matches: any[]; news?: Re
               <Logo type="leagues" id={id} />{names.get(id)} ({list.filter((m) => !offLabel(m)).length})
             </span>
             <button onClick={() => flip(id)} aria-expanded={!closed.includes(id)} aria-label="Deschide sau închide liga"
-              style={{ padding: "2px 12px" }}>{closed.includes(id) && !q.trim() ? "▸" : "▾"}</button>
+              style={{ padding: "2px 12px" }}>{closed.includes(id) && !q.trim() && !onlyLive ? "▸" : "▾"}</button>
           </h2>
-          {(!closed.includes(id) || q.trim() !== "") && <div className="box">
+          {(!closed.includes(id) || q.trim() !== "" || onlyLive) && <div className="box">
             {[...list].sort((a, b) => Number(!!offLabel(a)) - Number(!!offLabel(b)) || (byPct ? value(b) - value(a) : Number(isFav(b)) - Number(isFav(a)))).map((m) => (
               <Link key={m.id} href={`/meci/${m.id}`} className={offLabel(m) ? "row off" : "row"}>
                 <span className="time" style={isLive(m) ? { color: "var(--red)", fontWeight: 700 } : undefined}>

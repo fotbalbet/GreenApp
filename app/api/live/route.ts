@@ -1,5 +1,6 @@
 import { admin } from "@/lib/server";
 import { api, LEAGUES } from "@/lib/api-football";
+import { liveStats } from "@/lib/live-stats";
 import { LIVE } from "@/lib/live";
 import { announcePicks, sendEvents } from "@/lib/announce";
 import { matchEvents, DONE, type Snap } from "@/lib/events";
@@ -67,22 +68,9 @@ export async function GET(req: Request) {
     detailed.push(...await api(`/fixtures?ids=${ids.slice(n, n + 20).join("-")}`));
   for (const match of detailed) {
     const id = match.fixture.id;
-    const home = match.statistics?.find((t: any) => t.team.id === match.teams.home.id);
-    const away = match.statistics?.find((t: any) => t.team.id === match.teams.away.id);
-    if (!home || !away) continue;
-    // valorile pot veni ca număr, "55%" sau "1.23"; null = API-ul nu le oferă
-    const val = (t: any, type: string) => {
-      const v = t.statistics.find((x: any) => x.type === type)?.value;
-      return v == null ? null : parseFloat(v);
-    };
-    const stats: Record<string, number[]> = {};
-    for (const [name, type] of [["Posesie %", "Ball Possession"], ["xG", "expected_goals"],
-      ["Șuturi", "Total Shots"], ["Șuturi pe poartă", "Shots on Goal"], ["Cornere", "Corner Kicks"],
-      ["Faulturi", "Fouls"], ["Cartonașe galbene", "Yellow Cards"], ["Cartonașe roșii", "Red Cards"]]) {
-      const h = val(home, type), a = val(away, type);
-      if (h !== null || a !== null) stats[name] = [h ?? 0, a ?? 0];
-    }
-    await db.from("fixtures").update({ live_stats: stats }).eq("id", id);
+    const stats = liveStats(match);
+    if (!Object.keys(stats).length) continue;
+    await db.from("fixtures").update({ live_stats: stats, live_stats_at: new Date().toISOString() }).eq("id", id);
   }
 
   // cele care nu mai apar live: aducem starea finală

@@ -19,7 +19,6 @@ export default function MachetaDraft({ reload }: { reload: () => void }) {
   const today = dayKey(Date.now());
   const [mem, setMem] = useState<Mem>({ day: today, skip: [], n: 10, mix: true, next: true, least: 1.15, extra: true });
   const [odds, setOdds] = useState<Record<number, string>>({});
-  const [show, setShow] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const price = usePrices(list.map((d) => d.fixture_id), admin);
@@ -104,10 +103,10 @@ export default function MachetaDraft({ reload }: { reload: () => void }) {
     if (list.some(started)) return setMsg("Scoate meciurile care au început deja.");
     const wrong = list.find((d) => typed(d).trim() && !odd(typed(d)));
     if (wrong) return setMsg(`Cota de la ${wrong.fixtures.home_name} nu e bună.`);
-    if (!confirm(`Publici Macheta zilei cu ${list.length} ${list.length === 1 ? "meci" : "meciuri"}? ${show ? "Se văd și cotele." : "Cotele nu se văd."}`)) return;
+    if (!confirm(`Publici Macheta zilei cu ${list.length} ${list.length === 1 ? "meci" : "meciuri"}? Cotele nu se văd.`)) return;
     setBusy(true);
     const { error } = await sb.from("admin_picks").insert(list.map((d) => ({ section: "macheta", fixture_id: d.fixture_id, pick: d.pick,
-      probability: d.probability, odds: show ? odd(typed(d)) : null, main: d.main })));
+      probability: d.probability, main: d.main })));
     if (error) { setBusy(false); return setMsg(error.message); }
     const del = await sb.from("admin_drafts").delete().in("fixture_id", list.map((d) => d.fixture_id));
     setMsg(del.error ? "Macheta e publicată, dar lista în lucru nu s-a golit. Scoate tu meciurile din ea." : "Macheta e publicată. Notificarea pleacă în câteva minute.");
@@ -160,7 +159,6 @@ export default function MachetaDraft({ reload }: { reload: () => void }) {
         </div>;
       })}
       {list.length > 0 && <>
-        <label className="tick"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /><span>Arată și cotele când public</span></label>
         <button className="main" disabled={busy} onClick={publish}>{`Publică Macheta (${list.length})`}</button>
       </>}
     </div>

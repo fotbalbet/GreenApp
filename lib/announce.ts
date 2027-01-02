@@ -9,7 +9,7 @@ export async function announcePicks() {
   await announceSpecials(log?.find((x) => x.key === "special")?.value);
   for (const { key, value } of log ?? []) {
     if (key !== "macheta" && key !== "live") continue;
-    const { data } = await db.from("admin_picks").select("id, pick, odds, created_at, fixtures(home_name, away_name)")
+    const { data } = await db.from("admin_picks").select("id, pick, created_at, fixtures(home_name, away_name)")
       .eq("section", key).gt("id", value).order("id");
     const list = (data ?? []) as any[];
     if (!list.length) continue;
@@ -24,7 +24,7 @@ export async function announcePicks() {
       await push(ok, `⭐ Macheta zilei: ${list.length} ${list.length === 1 ? "meci nou" : "meciuri noi"}`,
         list.slice(0, 3).map(name).join(", ") + (list.length > 3 ? "..." : ""), "/macheta", "macheta");
     else for (const x of list)
-      await push(ok, `🔴 Live: ${name(x)}`, pickLabel(x.pick) + (x.odds ? ` @ ${x.odds}` : ""), "/live", `live-${x.id}`);
+      await push(ok, `🔴 Live: ${name(x)}`, pickLabel(x.pick), "/live", `live-${x.id}`);
   }
 }
 

@@ -52,6 +52,11 @@ export default function Presentation() {
       </section>
 
       <section className="say">
+        <h2>Nu lucrăm cu <em>case de pariuri</em></h2>
+        <p>Nu câștigăm nimic dacă pariezi sau dacă pierzi. De aceea nu vezi la noi reclame la pariuri, linkuri către agenții sau cote. Doar cifre, ca să știi mai bine la ce te uiți.</p>
+      </section>
+
+      <section className="say">
         <h2>Pune-o pe ecranul telefonului</h2>
         <p><b>iPhone:</b> deschide aplicația în Safari, apasă Distribuie, apoi „Adaugă la ecranul principal”.</p>
         <p><b>Android:</b> deschide-o în Chrome, apasă meniul ⋮, apoi „Adaugă pe ecranul de pornire”.</p>

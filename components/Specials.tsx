@@ -18,7 +18,6 @@ import { isPostponed, isVoid, itemResult, result } from "@/lib/result";
 import { badMix, byMatch, ticketPct } from "@/lib/ticket";
 
 const day = (d: string) => new Date(d).toLocaleDateString("ro-RO", { timeZone: TZ, day: "numeric", month: "short" }).replace(".", "");
-const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && n > 1 && n < 1e6 ? n : null; };
 const byTime = (a: any, b: any) => Date.parse(a.fixtures.kickoff) - Date.parse(b.fixtures.kickoff);
 // un meci anulat iese din calcul, celelalte decid biletul
 const outcome = (t: Special) => result({ ticket_items: t.special_items });
@@ -42,8 +41,7 @@ async function older(before: string) {
 // câte au ieșit dintre cele încheiate; cele anulate nu se pun
 function tally(l: Special[]) {
   const done = l.filter((t) => ["won", "lost"].includes(outcome(t))), won = done.filter((t) => outcome(t) === "won").length;
-  const priced = done.filter((t) => t.odds && !t.special_items.some((i) => isVoid(i.fixtures)));
-  return { won, lost: done.length - won, done: done.length, priced: priced.length, gain: priced.reduce((s, t) => s + (outcome(t) === "won" ? Number(t.odds) - 1 : -1), 0) };
+  return { won, lost: done.length - won, done: done.length };
 }
 
 export default function Specials() {
@@ -74,7 +72,6 @@ export default function Specials() {
   const inMonth = (k: string) => done.filter((t) => month(t.published_at!) === k), cur = tally(inMonth(now));
   const before = [...new Set(done.map((t) => month(t.published_at!)))].filter((k) => k < now).sort().reverse();
   const card = (t: Special) => <Card key={t.id} t={t} admin={admin} reload={load} say={setMsg} />;
-  const money = (x: ReturnType<typeof tally>) => x.priced > 0 && x.priced === x.done && `Cu 1 leu pe fiecare: ${x.gain > 0 ? "+" : ""}${x.gain.toFixed(2)} lei`;
   return (
     <div className="form">
       <h1 className="title">Bilete speciale</h1>
@@ -92,12 +89,12 @@ export default function Specials() {
         {open.length > 0 ? <><h2>În curs</h2>{open.map(card)}</> : <p style={{ margin: 0 }}>Niciun bilet de {bandName(at).toLowerCase()} în curs.</p>}
         <h2>{bandName(at)} · {periodName(now)}</h2>
         {cur.done > 0 ? <div className="tally" style={{ marginTop: 0 }}>
-          <span><b>Au ieșit {cur.won} din {cur.done}</b><small>{money(cur)}</small></span>
+          <span><b>Au ieșit {cur.won} din {cur.done}</b></span>
           <em className="ok">✓ {cur.won}</em><em className="no">✕ {cur.lost}</em></div> : <p style={{ margin: 0 }}>Încă nu s-a încheiat niciun bilet luna asta.</p>}
         {inMonth(now).map(card)}
         {before.length > 0 && <><h2>Lunile trecute</h2>{before.map((k) => { const x = tally(inMonth(k)); return (
           <details className="mon" key={`${at}${k}`}>
-            <summary><span><b style={{ textTransform: "capitalize" }}>{periodName(k)}</b><small>{money(x) || "Apasă ca să vezi biletele"}</small></span><em className="ok">✓ {x.won}</em><em className="no">✕ {x.lost}</em></summary>
+            <summary><span><b style={{ textTransform: "capitalize" }}>{periodName(k)}</b><small>Apasă ca să vezi biletele</small></span><em className="ok">✓ {x.won}</em><em className="no">✕ {x.lost}</em></summary>
             {inMonth(k).map(card)}
           </details>); })}</>}
         {fail && <p role="alert">Nu am putut încărca tot. Încearcă din nou.</p>}
@@ -136,32 +133,23 @@ function Card({ t, admin, reload, say }: { t: Special; admin: boolean; reload: (
         })}
         {t.note && <p>{t.note}</p>}
         <div className="foot" style={{ marginTop: 10 }}>
-          <span><small>Șansa să iasă tot</small><b>{all === null ? "–" : <>{pct(all)} <small style={{ display: "inline" }}>{oneIn(all)}</small></>}</b></span>
-          {t.odds && <span><small>Cotă</small><b>{Number(t.odds).toFixed(2)}</b></span>}</div>
+          <span><small>Șansa să iasă tot</small><b>{all === null ? "–" : <>{pct(all)} <small style={{ display: "inline" }}>{oneIn(all)}</small></>}</b></span></div>
       </div>
       {fresh && <div className="row"><button style={{ flex: 1 }} onClick={use}>Pune-l pe biletul meu</button></div>}
-      {admin && fresh && <form className="row" key={`o${t.odds}`} onSubmit={async (e) => {
-        e.preventDefault();
-        const s = String(new FormData(e.currentTarget).get("odds"));
-        if (s.trim() && !num(s)) return say("Scrie o cotă corectă.");
-        const { error } = await sb.from("special_tickets").update({ odds: num(s) }).eq("id", t.id);
-        say(error ? error.message : "Cota e salvată."); reload();
-      }}>
-        <input name="odds" inputMode="decimal" aria-label="Cota biletului" placeholder="Pune cota" defaultValue={t.odds ?? ""} style={{ flex: 1, minWidth: 0 }} />
-        <button>Salvează cota</button>
+      {admin && fresh && <div className="row">
         <button type="button" onClick={async () => {
           if (!confirm(`Ștergi biletul „${t.title}”?`)) return;
           const { error } = await sb.from("special_tickets").delete().eq("id", t.id);
           say(error ? error.message : "Biletul e șters."); reload();
-        }}>Șterge</button>
-      </form>}
+        }}>Șterge biletul</button>
+      </div>}
     </section>
   );
 }
 
 // Doar adminul: biletul înainte de publicare
 function Editor({ t, reload, say, go }: { t: Special; reload: () => void; say: (s: string) => void; go: (b: Band) => void }) {
-  const [f, setF] = useState({ title: t.title, odds: t.odds ? String(t.odds) : "", note: t.note ?? "" });
+  const [f, setF] = useState({ title: t.title, note: t.note ?? "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const items = [...t.special_items].sort((a, b) => (b.probability ?? 0) - (a.probability ?? 0)), all = chance(items) ?? 0, games = byMatch(items);
@@ -169,17 +157,16 @@ function Editor({ t, reload, say, go }: { t: Special; reload: () => void; say: (
   const price = usePrices(items.map((i) => i.fixture_id), true), prices = games.map((g) => g.legs.length === 1 ? odd(price(g.id, g.legs[0].pick)?.odds ?? "") : null);
   const total = prices.length && prices.every(Boolean) ? prices.reduce((s: number, x) => s * x!, 1) : null;
   const edit = (x: typeof f) => { setErr(""); setF(x); };
-  const values = () => ({ title: f.title.trim(), odds: num(f.odds), note: f.note.trim() || null });
+  const values = () => ({ title: f.title.trim(), note: f.note.trim() || null });
   async function save(extra: object = {}) {
-    const { error } = await sb.from("special_tickets").update({ ...(f.title.trim().length >= 3 ? values() : { odds: num(f.odds), note: f.note.trim() || null }), ...extra }).eq("id", t.id);
+    const { error } = await sb.from("special_tickets").update({ ...(f.title.trim().length >= 3 ? values() : { note: f.note.trim() || null }), ...extra }).eq("id", t.id);
     if (error) setErr("Nu am putut salva. Încearcă din nou.");
     await loadDrafts();
   }
   async function publish() {
     if (f.title.trim().length < 3) return setErr("Pune un nume de cel puțin 3 litere.");
-    if (f.odds.trim() && !num(f.odds)) return setErr("Cota nu e bună.");
     if (games.some((g) => badMix(legs(g.legs), g.legs[0].fixtures.pred).startsWith("Nu pot"))) return setErr("Ai la același meci pronosticuri care nu pot ieși împreună. Scoate unul.");
-    if (!confirm(`Publici „${f.title.trim()}” cu ${games.length} ${games.length === 1 ? "meci" : "meciuri"}? După aceea meciurile nu se mai pot schimba.${num(f.odds) ? "" : " Nu ai pus cota, o poți adăuga până începe primul meci."}`)) return;
+    if (!confirm(`Publici „${f.title.trim()}” cu ${games.length} ${games.length === 1 ? "meci" : "meciuri"}? După aceea meciurile nu se mai pot schimba.`)) return;
     setBusy(true);
     const { error } = await sb.from("special_tickets").update({ ...values(), status: "published" }).eq("id", t.id);
     setBusy(false);
@@ -209,7 +196,6 @@ function Editor({ t, reload, say, go }: { t: Special; reload: () => void; say: (
       {items.length > 0 ? <div className="line2"><span>Șansa să iasă tot<br /><small className="hint" style={{ margin: 0 }}>{oneIn(all)}</small></span><b className="pct">{pct(all)}</b></div>
         : <span>Biletul e gol. Pune meciuri cu +.</span>}
       {total && <span>Cota totală {HOUSE}: <b>{total.toFixed(2)}</b><br /><small className="hint" style={{ margin: 0 }}>O vezi doar tu.</small></span>}
-      <input inputMode="decimal" aria-label="Cota biletului" placeholder="Cota totală (opțional, o văd toți)" value={f.odds} onChange={(e) => edit({ ...f, odds: e.target.value })} onBlur={() => save()} />
       <input aria-label="Observație" placeholder="Observație (opțional)" maxLength={300} value={f.note} onChange={(e) => edit({ ...f, note: e.target.value })} onBlur={() => save()} />
       <button className="main" disabled={busy || !items.length} onClick={publish}>{busy ? "Se publică…" : `Publică biletul (${games.length} ${games.length === 1 ? "meci" : "meciuri"})`}</button>
       <button onClick={async () => { if (!confirm(`Ștergi biletul în lucru „${t.title}”?`)) return; await sb.from("special_tickets").delete().eq("id", t.id); loadDrafts(); }}>Șterge biletul în lucru</button>

@@ -3,7 +3,7 @@ import { itemResult, isVoid, pickOutcome } from "@/lib/result";
 import type { LABELS } from "@/lib/calcul";
 
 type Outcome = "won" | "lost" | "void" | "open";
-export type Item = { id: string; m: any; pick: string; p?: number; odds?: number; main?: boolean; r: Outcome };
+export type Item = { id: string; m: any; pick: string; p?: number; main?: boolean; r: Outcome };
 export const FIRST_DAY = "2026-12-27"; // de atunci se păstrează procentele de dinainte de meci
 
 const KEYS = ["home", "away", "over25", "gg"] as const;
@@ -33,7 +33,7 @@ export async function summary(day: string): Promise<{ top: Item[]; macheta: Item
     return { id: `t${m.id}`, m, pick, p: m.pred[pick], r: isVoid(m) ? "void" : r === null ? "open" : r ? "won" : "lost" };
   }).sort((a, b) => b.p! - a.p!).slice(0, 15);
   const macheta = picks.data.filter((x: any) => dayKey(x.fixtures.kickoff) === day).map((x: any): Item =>
-    ({ id: `m${x.id}`, m: x.fixtures, pick: x.pick, odds: x.odds ?? undefined, main: x.main, r: pickOutcome(x) }));
+    ({ id: `m${x.id}`, m: x.fixtures, pick: x.pick, main: x.main, r: pickOutcome(x) }));
   return { top, macheta };
 }
 

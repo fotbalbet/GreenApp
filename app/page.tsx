@@ -4,6 +4,7 @@ import Slide from "@/components/Slide";
 import LiveRefresh from "@/components/LiveRefresh";
 import MatchList from "@/components/MatchList";
 import { addDays } from "@/lib/game";
+import { isLive } from "@/lib/live";
 import { db, dayKey, hour, TZ } from "@/lib/db";
 import { LESSONS } from "@/lib/lessons";
 import { newsImage } from "@/lib/news";
@@ -26,7 +27,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
     .gt("created_at", new Date(Date.now() - 7 * 864e5).toISOString())
     .order("created_at", { ascending: false }).limit(1)).data?.[0];
 
-  const matches = (data as any[]).filter((m) => dayKey(m.kickoff) === d)
+  const matches = (data as any[]).filter((m) => dayKey(m.kickoff) === d || (d === today && isLive(m))) // și cele de aseară care încă se joacă
     .map((m) => ({ ...m, time: hour(m.kickoff), title: `${m.leagues.country}: ${m.leagues.name}` }));
 
   const lesson = LESSONS[Math.floor(Date.parse(today) / 864e5) % LESSONS.length]; // alta în fiecare zi

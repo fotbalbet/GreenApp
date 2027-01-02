@@ -398,3 +398,25 @@ h2 .sum{float:right;font-weight:400;color:var(--mut)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mon summary{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:12px;cursor:pointer;list-style:none}.mon summary::-webkit-details-marker{display:none}
 .mon summary>span{flex:1;min-width:0}.mon summary small{display:block;color:var(--mut)}.mon[open] summary{margin-bottom:10px}
+/* statistici și estimări live */
+.lst{display:grid;gap:13px;padding:14px 12px}
+.lst .tms{display:flex;justify-content:space-between;gap:16px;font-size:13px;color:var(--mut)}.lst .tms b:last-child{text-align:right}
+.lst>div:not(.tms){display:grid;grid-template-columns:1fr 1fr;gap:6px 4px}
+.lst span{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lst span b{min-width:48px;font-size:16px;font-variant-numeric:tabular-nums}.lst span b:last-child{text-align:right}.lst span small{text-align:center;font-size:14px}
+.lst i{height:8px;border-radius:4px;background:var(--lift);overflow:hidden;display:flex}.lst i:nth-of-type(1){justify-content:flex-end}
+.lst i em,.est .l em{padding:0}
+.lst em{border-radius:4px;background:#8fa398}.lst em.up{background:var(--top)}.lst span .up{color:var(--top)}
+.lst .flat em.up{background:#8fa398}.lst .yel em{background:#f4c430}.lst .red em{background:var(--red)}
+.lst :is(.flat,.yel,.red) span .up{color:inherit}
+.est{padding:14px 12px;border-top:1px solid var(--line);display:grid;gap:12px}
+.est h3{margin:0;font-size:15px}.est h3 small{display:block;color:var(--mut);font-weight:400}
+.est .f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.est .f span{background:var(--lift);border:1px solid transparent;border-radius:10px;padding:8px 6px;text-align:center;display:flex;flex-direction:column;justify-content:space-between}
+.est .f small{display:block;color:var(--mut);line-height:1.25;overflow-wrap:anywhere}.est .f b{font-size:19px}
+.est .f .up{border-color:var(--top)}.est .f .up b{color:var(--top)}
+.est .l span{display:flex;justify-content:space-between;gap:12px}
+.est .l i{display:block;height:6px;margin-top:5px;border-radius:3px;background:var(--lift);overflow:hidden}.est .l em{display:block;height:100%;border-radius:3px;background:var(--top)}
+.find .lv{display:flex;align-items:center;gap:6px;white-space:nowrap;padding-inline:11px}.find .lv i{width:8px;height:8px;border-radius:50%;background:var(--red)}
+.find .lv.on{background:var(--red);border-color:var(--red);color:#2b0606;font-weight:700}.find .lv.on i{background:#2b0606}
+@media(max-width:350px){.find{gap:5px}.find button{padding-inline:9px}.find input{padding-inline:9px}}

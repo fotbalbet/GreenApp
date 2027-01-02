@@ -35,7 +35,7 @@ function Section({ title, list, empty, note }: { title: string; list: Item[]; em
           <Link key={x.id} href={`/meci/${x.m.id}`} className="row">
             <span className="teams"><small>{x.m.leagues?.country}: {x.m.leagues?.name} · {hour(x.m.kickoff)}</small><br />
               {x.m.home_name} – {x.m.away_name}{x.m.home_goals !== null && <b> {x.m.home_goals}-{x.m.away_goals}</b>}<br />
-              <small>{pickLabel(x.pick)}{x.p ? ` · ${x.p}%` : ""}{x.odds ? ` @ ${x.odds}` : ""}</small></span>
+              <small>{pickLabel(x.pick)}{x.p ? ` · ${x.p}%` : ""}</small></span>
             <span>{MARK[x.r]}</span>
           </Link>
         ))}
