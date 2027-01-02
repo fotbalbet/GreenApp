@@ -13,7 +13,7 @@ export const NEW_LEAGUES: Record<number, string> = {
 };
 // la a treia tură verificăm și numele, ca un număr greșit să nu aducă alt campionat din aceeași țară
 export const NEW_NAMES: Record<number, RegExp> = {
-  138: /^Serie C/, 942: /^Serie C/, 943: /^Serie C/, 435: /RFEF|Federaci/, 436: /RFEF|Federaci/, 80: /^3\. Liga/, 63: /^National/,
+  138: /^Serie C/, 942: /^Serie C/, 943: /^Serie C/, 435: /RFEF|Federaci/, 436: /RFEF|Federaci/, 80: /^3\. Liga/, 63: /^(National|Ligue 3)/,
   128: /^Liga Profesional/, 239: /^Primera A/, 110: /Premier/, 296: /^Thai League 1/, 274: /^(Liga 1|Super League)/,
 };
 export const LEAGUES = [

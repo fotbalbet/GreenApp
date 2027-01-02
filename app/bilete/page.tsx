@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { sb } from "@/lib/client";
 import PauseGate from "@/components/Pause";
@@ -13,7 +13,7 @@ import { pct, useDrafts } from "@/lib/drafts";
 import { badMix, byMatch, ticketPct, useMeans } from "@/lib/ticket";
 import { fairOdds, odd, type Cand } from "@/lib/maker";
 import { HOUSE, loadPrices, usePrices } from "@/lib/prices";
-import { forTarget, housePct } from "@/lib/target";
+import { forTarget, housePct, pickKey } from "@/lib/target";
 import { dayKey } from "@/lib/db";
 import { isLive, minute } from "@/lib/live";
 import { itemResult, isPostponed, isVoid, needsOdds, result } from "@/lib/result";
@@ -48,6 +48,10 @@ export default function Page() {
   return <PauseGate message><BetTabs /><Tickets /></PauseGate>;
 }
 
+// alegerile de la „După cota totală”, ținute minte pe dispozitiv. fresh = fără pronosticurile jucate deja, next = la ✕ intră altul,
+// on = biletul în lucru e făcut așa, out = pronosticurile scoase azi
+type Goal = { odds: number; floor: number; extra: boolean; fresh: boolean; next: boolean; on: boolean; day: string; out: string[] };
+
 function Tickets() {
   const { admin } = useDrafts();
   const [draft, setDraft] = useState<Pick[]>([]);
@@ -60,7 +64,9 @@ function Tickets() {
   const [date, setDate] = useState("");
   const [odds, setOdds] = useState("");
   const [stake, setStake] = useState("");
-  const [goal, setGoal] = useState({ odds: 5, floor: 65, extra: true });
+  const [goal, setGoal] = useState<Goal>({ odds: 5, floor: 65, extra: true, fresh: true, next: true, on: false, day: "", out: [] });
+  const [busy, setBusy] = useState(false);
+  const seen = useRef<{ at: number; hours: number; list: Cand[]; prices: Awaited<ReturnType<typeof loadPrices>> } | null>(null);
   const [warn, setWarn] = useState<ReturnType<typeof checkStake>>(null);
 
   const set = (d: Pick[], isAuto = false) => { setDraft(d); setAuto(isAuto); saveDraft(d); };
@@ -75,6 +81,7 @@ function Tickets() {
   }
   useEffect(() => {
     setDraft(readDraft()); load();
+    try { const old = JSON.parse(localStorage.getItem("cota-gen") ?? "null"); if (old) setGoal((g) => ({ ...g, ...old, out: old.day === dayKey(Date.now()) ? old.out : [] })); } catch {}
     const timer = setInterval(() => document.visibilityState === "visible" && load(), 60000);
     return () => clearInterval(timer);
   }, []);
@@ -90,28 +97,49 @@ function Tickets() {
         [pool[i], pool[j]] = [pool[j], pool[i]];
       }
       const free = pool.slice(0, n);
-      set(free, true);
+      set(free, true); keep({ on: false });
       const more = hours < 168 ? " Alege o perioadă mai lungă." : "";
       setMsg(free.length >= n ? "" : free.length ? `Am găsit doar ${free.length} ${free.length === 1 ? "meci" : "meciuri"} în perioada aleasă.${more}` : `Nu sunt meciuri în perioada aleasă.${more}`);
     } catch { setMsg("Nu am putut genera biletul. Încearcă din nou."); }
   }
 
-  // doar adminul: bilet după cota totală, cu cotele agenției
-  async function byOdds() {
-    setMsg("Se caută...");
+  const keep = (v: Partial<Goal>) => {
+    const day = dayKey(Date.now()), now = { ...goal, ...(goal.day === day ? {} : { day, out: [] }), ...v };
+    setGoal(now);
+    try { localStorage.setItem("cota-gen", JSON.stringify(now)); } catch {}
+    return now;
+  };
+  // meciurile din perioada aleasă, cu cotele lor; la mai multe ✕ la rând nu le cerem de fiecare dată
+  async function market() {
+    const now = Date.now();
+    if (seen.current && seen.current.hours === hours && now - seen.current.at < 3 * 6e4) return seen.current;
+    const { data, error } = await sb.from("fixtures").select("id, home_name, away_name, kickoff, pred, pred_extra").eq("status", "NS").not("pred", "is", null)
+      .gt("kickoff", new Date(now + 5 * 6e4).toISOString()).lt("kickoff", new Date(now + (hours || 25) * 36e5).toISOString()).order("kickoff").limit(1000);
+    if (error) throw error;
+    const list = (data as Cand[]).filter((m) => hours || dayKey(m.kickoff) === dayKey(now));
+    return (seen.current = { at: now, hours, list, prices: await loadPrices(list.map((m) => m.id)) });
+  }
+  // doar adminul: pune meciuri până la cota aleasă. have = cota meciurilor care rămân, kept = meciurile lor, out = pronosticurile scoase azi
+  async function byOdds(have = 1, kept: number[] = [], out = keep({}).out) {
+    if (busy) return;
+    setBusy(true); setMsg("Se caută...");
     try {
-      const now = Date.now(), { data, error } = await sb.from("fixtures").select("id, home_name, away_name, kickoff, pred, pred_extra").eq("status", "NS").not("pred", "is", null)
-        .gt("kickoff", new Date(now + 5 * 6e4).toISOString()).lt("kickoff", new Date(now + (hours || 25) * 36e5).toISOString()).order("kickoff").limit(1000);
-      if (error) throw error;
-      const list = (data as Cand[]).filter((m) => hours || dayKey(m.kickoff) === dayKey(now)), prices = await loadPrices(list.map((m) => m.id));
-      let found = forTarget(list, prices, goal.odds, goal.floor, true, goal.extra);
+      const { list, prices } = await market(), rest = goal.odds / have, fresh = kept.length === 0;
+      // același meci poate reveni, dar cu alt pronostic
+      const no = new Set([...out, ...(goal.fresh ? played : [])]), free = list.filter((m) => !kept.includes(m.id));
+      const find = (good: boolean) => forTarget(free, prices, rest, goal.floor, good, goal.extra, 8 - kept.length, no);
+      let found = find(true);
       const good = found.length > 0;
-      if (!good) found = forTarget(list, prices, goal.odds, goal.floor, false, goal.extra);
-      if (!found.length) return setMsg(`Nu iese un bilet de cota ${goal.odds} cu pronosticuri peste ${goal.floor}%. Alege ${hours ? "un procent mai mic sau altă cotă" : "48h sau un procent mai mic"}.`);
-      set(found.map(({ m, pick, p }) => ({ fixture_id: m.id, pick, probability: p, name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff })), true);
-      setOdds("");
-      setMsg(good ? "Toate au cota peste „merită de la”. Verifică-le la agenție înainte." : "Nu am găsit destule cote bune, așa că unele sunt sub „merită de la”.");
-    } catch { setMsg("Nu am putut genera biletul. Încearcă din nou."); }
+      if (!good) found = find(false);
+      if (!found.length) setMsg(`${fresh ? "Nu iese un bilet" : "Nu mai găsesc meciuri ca să ajungă biletul"} ${fresh ? "de" : "la"} cota ${goal.odds} cu pronosticuri peste ${goal.floor}%. Alege ${hours ? "un procent mai mic sau altă cotă" : "48h sau un procent mai mic"}.`);
+      else {
+        set([...(fresh ? [] : readDraft()), ...found.map(({ m, pick, p }) => ({ fixture_id: m.id, pick, probability: p, name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff }))], true);
+        setOdds(""); keep({ on: true, out });
+        setMsg(!good ? "Nu am găsit destule cote bune, așa că unele sunt sub „merită de la”." : fresh ? "Toate au cota peste „merită de la”. Verifică-le la agenție înainte."
+          : `${found.length === 1 ? "A intrat" : "Au intrat"}: ${found.map(({ m }) => `${m.home_name} – ${m.away_name}`).join(", ")}.`);
+      }
+    } catch { setMsg("Nu am putut căuta meciuri. Încearcă din nou."); }
+    setBusy(false);
   }
 
   async function save(sure = false) {
@@ -131,7 +159,7 @@ function Tickets() {
       ticket_id: t.data.id, fixture_id: x.fixture_id, pick: x.pick, probability: x.probability,
     })));
     if (r.error) { await sb.from("tickets").delete().eq("id", t.data.id); return setMsg(r.error.message); }
-    set([]); setOdds(""); setStake(""); setMsg("Bilet salvat."); load();
+    set([]); setOdds(""); setStake(""); keep({ on: false }); setMsg("Bilet salvat."); load();
   }
 
   const means = useMeans(draft), games = byMatch(draft).map((g) => ({ ...g, p: jointPct(g.legs, means(g.id)) })).sort((a, b) => (b.p ?? 0) - (a.p ?? 0));
@@ -144,7 +172,16 @@ function Tickets() {
   const product = games.length > 0 && games.every((g) => odd(typed(g.legs))) ? games.reduce((s, g) => s * odd(typed(g.legs))!, 1).toFixed(2) : "";
   const without = (f: (y: Pick) => boolean) => { const v = ticketPct(draft.filter(f), means); return v === null ? "…" : pct(v); };
   const house = product && games.every((g) => auto1(g.legs)) ? housePct(games.map((g) => odd(typed(g.legs))!)) : null;
-  const drop = (x: Pick) => { if (odds === product) setOdds(""); set(draft.filter((y) => y !== x).map((y) => y.fixture_id === x.fixture_id ? { ...y, odds: undefined } : y), auto); };
+  // pronosticurile de pe biletele tale în curs
+  const played = tickets.filter((t) => result(t) === "open").flatMap((t) => t.ticket_items.map((i: any) => pickKey(i.fixture_id, i.pick)));
+  const drop = (x: Pick) => {
+    if (odds === product) setOdds("");
+    set(draft.filter((y) => y !== x).map((y) => y.fixture_id === x.fixture_id ? { ...y, odds: undefined } : y), auto);
+    const rest = games.filter((g) => g.id !== x.fixture_id);
+    if (!admin || !goal.on || draft.some((y) => y !== x && y.fixture_id === x.fixture_id)) return;
+    const { out } = keep({ out: [...new Set([...goal.out, pickKey(x.fixture_id, x.pick)])] }), have = rest.reduce((s, g) => s * (odd(typed(g.legs)) ?? NaN), 1);
+    if (goal.next && goal.odds / have >= 1.08) byOdds(have, rest.map((g) => g.id), out);
+  };
 
   const dayOf = (t: any) => new Date(t.created_at).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" });
   const inTab = tickets.filter((t) => result(t) === tab);
@@ -164,13 +201,15 @@ function Tickets() {
       {admin && <div className="card form" style={{ marginTop: 10 }}>
         <span><b>După cota totală</b><br /><small className="hint">Cu cotele {HOUSE}. Le vezi doar tu.</small></span>
         <div className="line">
-          <select aria-label="Cota totală" value={goal.odds} onChange={(e) => setGoal({ ...goal, odds: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }}>
+          <select aria-label="Cota totală" value={goal.odds} onChange={(e) => keep({ odds: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }}>
             {[2, 3, 4, 5, 7, 10, 15, 20, 30, 50].map((n) => <option key={n} value={n}>Cota {n}</option>)}</select>
-          <select aria-label="Procent minim" value={goal.floor} onChange={(e) => setGoal({ ...goal, floor: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }}>
+          <select aria-label="Procent minim" value={goal.floor} onChange={(e) => keep({ floor: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }}>
             {[50, 60, 65, 70, 75, 80].map((n) => <option key={n} value={n}>peste {n}%</option>)}</select>
         </div>
-        <label className="tick"><input type="checkbox" checked={goal.extra} onChange={(e) => setGoal({ ...goal, extra: e.target.checked })} /><span>Și cornere, cartonașe</span></label>
-        <button className="main" onClick={byOdds}>Generează biletul</button>
+        <label className="tick"><input type="checkbox" checked={goal.extra} onChange={(e) => keep({ extra: e.target.checked })} /><span>Și cornere, cartonașe</span></label>
+        <label className="tick"><input type="checkbox" checked={goal.fresh} onChange={(e) => keep({ fresh: e.target.checked })} /><span>Fără pronosticurile jucate deja<small className="hint">cele de pe biletele mele în curs; meciul poate apărea cu altul</small></span></label>
+        <label className="tick"><input type="checkbox" checked={goal.next} onChange={(e) => keep({ next: e.target.checked })} /><span>La ✕ pune altul<small className="hint">până la cota aleasă; pronosticul scos nu mai apare azi</small></span></label>
+        <button className="main" disabled={busy} onClick={() => byOdds()}>{busy ? "Se caută…" : "Generează biletul"}</button>
       </div>}
 
       <h2>Biletul în lucru</h2>
@@ -184,7 +223,7 @@ function Tickets() {
                 <div className="leg" key={l.pick}>
                   {more ? <span>{label(l.pick)} <b className="pct">{l.probability}%</b></span>
                     : <Link href={`/meci/${id}`} style={{ flex: 1, minWidth: 0 }}>{x.name} ›<br /><small>{when(x.kickoff)} · {label(x.pick)}</small> <b className="pct">{x.probability}%</b></Link>}
-                  <button aria-label={`Scoate ${label(l.pick)}`} onClick={() => drop(l)}>✕</button>
+                  <button aria-label={`Scoate ${label(l.pick)}`} disabled={busy} onClick={() => drop(l)}>✕</button>
                 </div>
               ))}
               {more && <span className="both">{legs.length === 2 ? "Ies amândouă" : `Ies toate ${legs.length}`}: <b className="pct">{p === null ? "…" : `${p}%`}</b>{bad && <small style={{ display: "block", color: "var(--red)" }}>{bad}</small>}</span>}
@@ -200,6 +239,7 @@ function Tickets() {
         })}
         {!draft.length && <div className="row">Deschide un meci și apasă + sau generează automat.</div>}
       </div>
+      {admin && Number(product) > 0 && games.length < 8 && goal.odds / Number(product) >= 1.08 && <button disabled={busy} onClick={() => byOdds(Number(product), games.map((g) => g.id))} style={{ width: "100%", marginTop: 10 }}>＋ Completează până la cota {goal.odds}</button>}
       {draft.length > 0 && <p>Șansa estimată să iasă tot biletul: <b>{chance === null ? "…" : `${chance.toFixed(1)}%`}</b> <Ask to="bilete-lungi" />
         {admin && fair > 0 && <><br />Tot biletul merită de la cota <b>{fair.toFixed(2)}</b></>}
         {house !== null && <><br />După cotele {HOUSE}, șansa e cam <b>{pct(house)}</b></>}</p>}
