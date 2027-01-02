@@ -1,4 +1,4 @@
-import { options, type Cand } from "@/lib/maker";
+import { EDGE, options, withExtra, type Cand } from "@/lib/maker";
 import { HOUSE, type Price } from "@/lib/prices";
 
 export type Found = { m: Cand; pick: string; p: number; odds: number };
@@ -8,13 +8,13 @@ const STEP = 0.01, LEGS = 8, MARGIN = 1.06;
 
 // Biletul cu cea mai mare șansă la o cotă totală: cel mult un pronostic pe meci și 8 meciuri.
 // Când nu suntem de acord cu agenția, adevărul e de obicei la mijloc: de aceea socotim cu media dintre procentul nostru și al ei.
-// good = doar cote peste „merită de la”
-export function forTarget(all: Cand[], prices: Map<number, Price>, target: number, floor: number, good: boolean, rnd = Math.random): Found[] {
+// extra = și cornere, cartonașe; good = doar cote peste „merită de la”
+export function forTarget(all: Cand[], prices: Map<number, Price>, target: number, floor: number, good: boolean, extra = false, rnd = Math.random): Found[] {
   const from = Math.round(Math.log(target * 1.01) / STEP), to = Math.round(Math.log(target * 1.12) / STEP);
-  const games = all.filter((m) => !m.pred?.lowData && Date.parse(m.kickoff) > Date.now()).map((m) => options(m).flatMap(({ pick, p }) => {
+  const games = all.filter((m) => !m.pred?.lowData && Date.parse(m.kickoff) > Date.now()).map((m) => (extra ? withExtra(m) : options(m)).flatMap(({ pick, p }) => {
     const odds = prices.get(m.id)?.data[pick]?.[HOUSE], edge = odds ? odds * p / 100 : 0;
     // o diferență mare față de agenție e, de cele mai multe ori, greșeala noastră; fără limita asta ar alege tocmai greșelile
-    if (!odds || p < floor || odds < 1.08 || edge < (good ? 1 : 0.9) || edge > 1.12) return [];
+    if (!odds || p < floor || odds < 1.08 || edge < (good ? 1 : 0.9) || edge > EDGE) return [];
     const chance = (p / 100 + 1 / odds / MARGIN) / 2;
     return [{ m, pick, p, odds, w: Math.max(1, Math.round(Math.log(odds) / STEP)), v: Math.log(chance) + (rnd() - 0.5) * 0.03 }]; // puțin noroc, ca să iasă alt bilet data viitoare
   })).filter((l) => l.length);

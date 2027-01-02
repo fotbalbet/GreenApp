@@ -1,7 +1,7 @@
 import { admin } from "@/lib/server";
 import { history } from "@/lib/db";
 import { fillGame } from "@/lib/game-server";
-import { train, predict } from "@/lib/calcul";
+import { extraPct, train, predict } from "@/lib/calcul";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -17,11 +17,11 @@ export async function GET(req: Request) {
   if (error) return Response.json({ error: error.message }, { status: 500 });
   let done = 0;
   for (const league of new Set(data.map((m) => m.league_id))) {
-    const model = train(await history(league));
+    const past = await history(league), model = train(past);
     await Promise.all(data.filter((m) => m.league_id === league).map(async (m) => {
       const p = predict(model, m.home_id, m.away_id);
       if (!p) return;
-      await db.from("fixtures").update({ pred: p }).eq("id", m.id);
+      await db.from("fixtures").update({ pred: p, pred_extra: extraPct(past, m.home_id, m.away_id) }).eq("id", m.id);
       done++;
     }));
   }

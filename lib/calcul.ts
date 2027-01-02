@@ -214,6 +214,16 @@ function perTeam(all: any[], home: number, away: number, kind: ShotKind | "corne
   return { total: make(h + w, h0 + w0, mh + ma, "total", want.total), home: make(h, h0, mh, "team", want.home), away: make(w, w0, ma, "team", want.away) };
 }
 
+// Cornere și cartonașe pe tot meciul, ca { "corners_8.5": 63.1, ... }: aceleași cifre ca pe pagina meciului
+export function extraPct(past: any[], home: number, away: number): Record<string, number> {
+  const team = cornerLines(past, home, away);
+  const all: [string, { line: number; p: number }[] | null | undefined][] = [
+    ["corners", totals(past, home, away, "corners", [7.5, 8.5, 9.5, 10.5])], ["hcorners", team?.home], ["acorners", team?.away],
+    ["cards", totals(past, home, away, "cards", [3.5, 4.5, 5.5])],
+    ["hcards", teamCards(past, home, away, "home", [1.5])], ["acards", teamCards(past, away, home, "away", [1.5])]];
+  return Object.fromEntries(all.flatMap(([k, l]) => (l ?? []).map((x) => [`${k}_${x.line}`, x.p])));
+}
+
 // pronosticurile care se pot alege din listă (rezultatul vine automat)
 const lines = (k: string, list: number[]) => list.map((l) => `${k}_${l}`);
 // Rezultat și goluri, împreună: "dc1x_u4.5" = 1X și sub 4.5 goluri, "dc1x_2-4" = 1X și 2-4 goluri.

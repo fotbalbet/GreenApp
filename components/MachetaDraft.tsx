@@ -4,20 +4,20 @@ import Link from "next/link";
 import { pickLabel } from "@/lib/calcul";
 import { sb } from "@/lib/client";
 import { dayKey } from "@/lib/db";
-import { HOUSE, usePrices } from "@/lib/prices";
+import { HOUSE, loadPrices, usePrices } from "@/lib/prices";
 import { loadDrafts, pct, together, useDrafts, type Draft } from "@/lib/drafts";
-import { capOf, choose, fairOdds, FLOOR, longDay, odd, options, type Cand } from "@/lib/maker";
+import { capOf, choose, fairOdds, fits, FLOOR, longDay, odd, options, type Cand, type Market } from "@/lib/maker";
 
 const started = (d: Draft) => Date.parse(d.fixtures.kickoff) <= Date.now();
 // alegerile din generator, ținute minte pe dispozitiv; meciurile scoase se uită a doua zi
-type Mem = { day: string; skip: number[]; n: number; mix: boolean; next: boolean };
+type Mem = { day: string; skip: number[]; n: number; mix: boolean; next: boolean; least: number; extra: boolean };
 const KEY = "macheta-gen";
 
 // Doar adminul: generatorul și meciurile alese, înainte să le vadă ceilalți
 export default function MachetaDraft({ reload }: { reload: () => void }) {
   const { admin, list } = useDrafts();
   const today = dayKey(Date.now());
-  const [mem, setMem] = useState<Mem>({ day: today, skip: [], n: 10, mix: true, next: true });
+  const [mem, setMem] = useState<Mem>({ day: today, skip: [], n: 10, mix: true, next: true, least: 1.15, extra: true });
   const [odds, setOdds] = useState<Record<number, string>>({});
   const [show, setShow] = useState(false);
   const [msg, setMsg] = useState("");
@@ -44,13 +44,19 @@ export default function MachetaDraft({ reload }: { reload: () => void }) {
   // meciurile de azi, neîncepute, care nu sunt deja publicate la Macheta
   async function todays(): Promise<Cand[]> {
     const now = new Date(), [f, p] = await Promise.all([
-      sb.from("fixtures").select("id, home_name, away_name, kickoff, pred").in("status", ["NS", "TBD"]).not("pred", "is", null)
+      sb.from("fixtures").select("id, home_name, away_name, kickoff, pred, pred_extra").in("status", ["NS", "TBD"]).not("pred", "is", null)
         .gt("kickoff", now.toISOString()).lt("kickoff", new Date(+now + 25 * 36e5).toISOString()).order("kickoff").limit(1000),
       sb.from("admin_picks").select("fixture_id").eq("section", "macheta").gt("created_at", new Date(+now - 3 * 864e5).toISOString())]);
     if (f.error || p.error) throw new Error("Nu am putut lua meciurile. Încearcă din nou.");
     const done = new Set(p.data.map((x) => x.fixture_id));
     return (f.data as Cand[]).filter((m) => dayKey(m.kickoff) === today && !done.has(m.id));
   }
+  async function market(ids: number[]): Promise<Market | undefined> {
+    if (!mem.least) return undefined;
+    const got = await loadPrices(ids).catch(() => { throw new Error("Nu am putut lua cotele. Încearcă din nou."); });
+    return { least: mem.least, extra: mem.extra, at: (id, pick) => got.get(id)?.data[pick]?.[HOUSE] };
+  }
+  const limit = `peste ${FLOOR}%${mem.least ? ` cu cota de la ${mem.least.toFixed(2)}` : ""}`;
   // o singură acțiune odată, ca două apăsări rapide să nu aducă de două ori același meci
   async function work(f: () => Promise<string>) {
     if (busy) return;
@@ -61,25 +67,25 @@ export default function MachetaDraft({ reload }: { reload: () => void }) {
   const save = (r: { error: unknown }) => { if (r.error) throw new Error("Nu am putut salva. Încearcă din nou."); };
 
   const fill = () => work(async () => {
-    const need = mem.n - list.length, got = choose(await todays(), list, keep({}).skip, need, mem.mix);
+    const need = mem.n - list.length, all = await todays(), got = choose(all, list, keep({}).skip, need, mem.mix, await market(all.map((m) => m.id)));
     if (got.length) save(await sb.from("admin_drafts").insert(got));
-    return got.length === need ? "" : `${got.length ? `Am găsit doar ${got.length}` : "Nu mai găsesc meciuri"} peste ${FLOOR}% azi.${mem.mix ? " Încearcă fără „Pronosticuri variate”." : ""}`;
+    return got.length === need ? "" : `${got.length ? `Am găsit doar ${got.length}` : "Nu mai găsesc meciuri"} ${limit} azi.${mem.mix ? " Încearcă fără „Pronosticuri variate”." : ""}`;
   });
   const drop = (d: Draft) => work(async () => {
     save(await sb.from("admin_drafts").delete().eq("fixture_id", d.fixture_id));
     const skip = keep({ skip: [...new Set([...mem.skip, d.fixture_id])] }).skip;
     if (!mem.next) return "";
-    const rest = list.filter((x) => x !== d), [one] = choose(await todays(), rest, skip, 1, mem.mix);
-    if (!one) return `Scos. Nu mai e alt meci peste ${FLOOR}% azi.`;
+    const rest = list.filter((x) => x !== d), all = await todays(), [one] = choose(all, rest, skip, 1, mem.mix, await market(all.map((m) => m.id)));
+    if (!one) return `Scos. Nu mai e alt meci ${limit} azi.`;
     save(await sb.from("admin_drafts").insert(one));
     return "";
   });
   // următorul pronostic de la același meci; după ultimul bun revine la primul
   const other = (d: Draft) => work(async () => {
-    const { data } = await sb.from("fixtures").select("id, home_name, away_name, kickoff, pred").eq("id", d.fixture_id).maybeSingle();
-    const l = data ? options(data as Cand).filter((o, i) => o.p >= FLOOR || i < 3) : [];
+    const { data } = await sb.from("fixtures").select("id, home_name, away_name, kickoff, pred, pred_extra").eq("id", d.fixture_id).maybeSingle();
+    const m = await market([d.fixture_id]), l = !data ? [] : m ? fits(data as Cand, m) : options(data as Cand).filter((o, i) => o.p >= FLOOR || i < 3);
     const to = l[(l.findIndex((o) => o.pick === d.pick) + 1) % (l.length || 1)];
-    if (!to || to.pick === d.pick) return "Nu are alt pronostic bun la meciul ăsta.";
+    if (!to || to.pick === d.pick) return `Nu are alt pronostic ${limit} la meciul ăsta.`;
     save(await sb.from("admin_drafts").update({ pick: to.pick, probability: to.p, odds: null }).eq("fixture_id", d.fixture_id));
     setOdds(({ [d.fixture_id]: _, ...rest }) => rest);
     return "";
@@ -118,6 +124,11 @@ export default function MachetaDraft({ reload }: { reload: () => void }) {
         {list.length < mem.n && <button className="main" disabled={busy} onClick={fill} style={{ flex: 1 }}>{busy ? "Caut…" : list.length ? `Completează (+${mem.n - list.length})` : "Generează"}</button>}
         {list.length > 0 && <button disabled={busy} onClick={clear}>Golește</button>}
       </div>
+      <label><span>Cota minimă <small className="hint">la {HOUSE}; întâi le ia pe cele cu cotă bună</small></span>
+        <select value={mem.least} onChange={(e) => keep({ least: Number(e.target.value) })}>
+          <option value={0}>Orice cotă</option>{[1.1, 1.15, 1.18, 1.2, 1.25, 1.3, 1.4, 1.5].map((n) => <option key={n} value={n}>de la {n.toFixed(2)}</option>)}</select></label>
+      <label className="tick"><input type="checkbox" checked={mem.extra && mem.least > 0} disabled={!mem.least} onChange={(e) => keep({ extra: e.target.checked })} />
+        <span>Și cornere, cartonașe<small className="hint">{mem.least ? `doar cele cu cotă la ${HOUSE}` : "alege întâi o cotă minimă"}</small></span></label>
       <label className="tick"><input type="checkbox" checked={mem.mix} onChange={(e) => keep({ mix: e.target.checked })} />
         <span>Pronosticuri variate<small className="hint">cel mult {capOf(mem.n)} de același fel; fără bifă, strict cele mai mari procente</small></span></label>
       <label className="tick"><input type="checkbox" checked={mem.next} onChange={(e) => keep({ next: e.target.checked })} />

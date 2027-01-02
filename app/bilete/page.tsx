@@ -60,7 +60,7 @@ function Tickets() {
   const [date, setDate] = useState("");
   const [odds, setOdds] = useState("");
   const [stake, setStake] = useState("");
-  const [goal, setGoal] = useState({ odds: 5, floor: 65 });
+  const [goal, setGoal] = useState({ odds: 5, floor: 65, extra: true });
   const [warn, setWarn] = useState<ReturnType<typeof checkStake>>(null);
 
   const set = (d: Pick[], isAuto = false) => { setDraft(d); setAuto(isAuto); saveDraft(d); };
@@ -100,13 +100,13 @@ function Tickets() {
   async function byOdds() {
     setMsg("Se caută...");
     try {
-      const now = Date.now(), { data, error } = await sb.from("fixtures").select("id, home_name, away_name, kickoff, pred").eq("status", "NS").not("pred", "is", null)
+      const now = Date.now(), { data, error } = await sb.from("fixtures").select("id, home_name, away_name, kickoff, pred, pred_extra").eq("status", "NS").not("pred", "is", null)
         .gt("kickoff", new Date(now + 5 * 6e4).toISOString()).lt("kickoff", new Date(now + (hours || 25) * 36e5).toISOString()).order("kickoff").limit(1000);
       if (error) throw error;
       const list = (data as Cand[]).filter((m) => hours || dayKey(m.kickoff) === dayKey(now)), prices = await loadPrices(list.map((m) => m.id));
-      let found = forTarget(list, prices, goal.odds, goal.floor, true);
+      let found = forTarget(list, prices, goal.odds, goal.floor, true, goal.extra);
       const good = found.length > 0;
-      if (!good) found = forTarget(list, prices, goal.odds, goal.floor, false);
+      if (!good) found = forTarget(list, prices, goal.odds, goal.floor, false, goal.extra);
       if (!found.length) return setMsg(`Nu iese un bilet de cota ${goal.odds} cu pronosticuri peste ${goal.floor}%. Alege ${hours ? "un procent mai mic sau altă cotă" : "48h sau un procent mai mic"}.`);
       set(found.map(({ m, pick, p }) => ({ fixture_id: m.id, pick, probability: p, name: `${m.home_name} – ${m.away_name}`, kickoff: m.kickoff })), true);
       setOdds("");
@@ -169,6 +169,7 @@ function Tickets() {
           <select aria-label="Procent minim" value={goal.floor} onChange={(e) => setGoal({ ...goal, floor: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }}>
             {[50, 60, 65, 70, 75, 80].map((n) => <option key={n} value={n}>peste {n}%</option>)}</select>
         </div>
+        <label className="tick"><input type="checkbox" checked={goal.extra} onChange={(e) => setGoal({ ...goal, extra: e.target.checked })} /><span>Și cornere, cartonașe</span></label>
         <button className="main" onClick={byOdds}>Generează biletul</button>
       </div>}
 
