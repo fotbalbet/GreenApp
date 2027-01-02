@@ -7,6 +7,14 @@ export const NEW_LEAGUES: Record<number, string> = {
   204: "Turkey", 89: "Netherlands", 145: "Belgium", 318: "Cyprus", 345: "Czech Republic", 210: "Croatia", 332: "Slovakia",
   271: "Hungary", 172: "Bulgaria", 286: "Serbia", 408: "Northern Ireland", 183: "Scotland", 184: "Scotland",
   305: "Qatar", 288: "South Africa",
+  // a treia tură (2 ianuarie)
+  138: "Italy", 942: "Italy", 943: "Italy", 435: "Spain", 436: "Spain", 80: "Germany", 63: "France",
+  128: "Argentina", 239: "Colombia", 110: "Wales", 296: "Thailand", 274: "Indonesia",
+};
+// la a treia tură verificăm și numele, ca un număr greșit să nu aducă alt campionat din aceeași țară
+export const NEW_NAMES: Record<number, RegExp> = {
+  138: /^Serie C/, 942: /^Serie C/, 943: /^Serie C/, 435: /RFEF|Federaci/, 436: /RFEF|Federaci/, 80: /^3\. Liga/, 63: /^National/,
+  128: /^Liga Profesional/, 239: /^Primera A/, 110: /Premier/, 296: /^Thai League 1/, 274: /^(Liga 1|Super League)/,
 };
 export const LEAGUES = [
   39, 40, 41, 42, 140, 141, 135, 136, 78, 79, 61, 62, // Anglia, Spania, Italia, Germania, Franța

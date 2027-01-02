@@ -8,13 +8,13 @@ type Game = { at: string; home: boolean; f: number; a: number }; // f = marcate,
 export type Story = { team: number; fixture: number; kind: string; n: number; score: number; title: string; body: string;
   league: string; when: string; match: string; games: { score: string; date: string; r: "V" | "E" | "Î" }[] };
 
-const BIG = [39, 140, 135, 78, 61, 2, 3], SMALL = [41, 42, 43, 50, 51, 141, 62, 79, 136, 180, 183, 184, 186, 188, 200, 204, 284, 301, 318, 408, 383, 207, 332, 172, 210, 286, 271, 345, 288, 305];
+const BIG = [39, 140, 135, 78, 61, 2, 3], SMALL = [41, 42, 43, 50, 51, 141, 62, 79, 136, 180, 183, 184, 186, 188, 200, 204, 284, 301, 318, 408, 383, 207, 332, 172, 210, 286, 271, 345, 288, 305, 138, 942, 943, 435, 436, 80, 63, 110, 296, 274];
 const weight = (l: number) => l === 283 ? 2 : BIG.includes(l) ? 1.6 : SMALL.includes(l) ? 0.7 : 1;
 const ROMANIA: Record<string, string> = { England: "Anglia", Spain: "Spania", Italy: "Italia", Germany: "Germania", France: "Franța", Netherlands: "Olanda", Belgium: "Belgia",
   Portugal: "Portugalia", Scotland: "Scoția", Turkey: "Turcia", Greece: "Grecia", Austria: "Austria", Switzerland: "Elveția", Denmark: "Danemarca", Norway: "Norvegia", Sweden: "Suedia",
   Poland: "Polonia", Brazil: "Brazilia", USA: "SUA", Egypt: "Egipt", Israel: "Israel", Australia: "Australia", "Saudi Arabia": "Arabia Saudită", "United Arab Emirates": "Emirate", Morocco: "Maroc",
   Algeria: "Algeria", Mexico: "Mexic", Cyprus: "Cipru", "Czech Republic": "Cehia", "Czech-Republic": "Cehia", Croatia: "Croația", Slovakia: "Slovacia", Hungary: "Ungaria", Bulgaria: "Bulgaria", Serbia: "Serbia",
-  "Northern Ireland": "Irlanda de Nord", "Northern-Ireland": "Irlanda de Nord", Qatar: "Qatar", "South Africa": "Africa de Sud", "South-Africa": "Africa de Sud", "Saudi-Arabia": "Arabia Saudită", "United-Arab-Emirates": "Emirate" };
+  "Northern Ireland": "Irlanda de Nord", "Northern-Ireland": "Irlanda de Nord", Qatar: "Qatar", Argentina: "Argentina", Colombia: "Columbia", Wales: "Țara Galilor", Thailand: "Thailanda", Indonesia: "Indonezia", "South Africa": "Africa de Sud", "South-Africa": "Africa de Sud", "Saudi-Arabia": "Arabia Saudită", "United-Arab-Emirates": "Emirate" };
 const leagueName = (l: League) => l.id === 283 ? "Superliga" : BIG.includes(l.id) || l.country === "World" ? l.name : `${l.name} din ${ROMANIA[l.country] ?? l.country}`;
 
 // „15 meciuri”, „20 de meciuri”, „un egal”

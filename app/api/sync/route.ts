@@ -1,10 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
-import { allStats, api, matchEvents, statsRow, LEAGUES, NEW_LEAGUES } from "@/lib/api-football";
+import { allStats, api, matchEvents, statsRow, LEAGUES, NEW_LEAGUES, NEW_NAMES } from "@/lib/api-football";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 // /api/sync?key=SECRET          meciurile sezonului curent + statistici
+// /api/sync?key=SECRET&list=Italy  campionatele unei țări: număr, nume, sezon și ce statistici au
 // /api/sync?key=SECRET&prev=1   și sezoanele trecute, la toate campionatele
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -23,11 +24,16 @@ export async function GET(req: Request) {
   try {
     // cu &only=stats sare peste meciuri și aduce doar statisticile
     if (url.searchParams.get("only") !== "stats") {
-      const current = (await api("/leagues?current=true")).filter((x) => LEAGUES.includes(x.league.id));
+      const every = await api("/leagues?current=true"), want = url.searchParams.get("list");
+      const about = (x: any) => { const s = x.seasons.find((s: any) => s.current); return [x.league.id, x.country.name, x.league.name, x.league.type, s.start, s.end, !!s.coverage?.fixtures?.statistics_fixtures, !!s.coverage?.odds]; };
+      if (want) return Response.json(every.filter((x) => want === "all" || want.split(",").includes(x.country.name)).map(about));
+      const current = every.filter((x) => LEAGUES.includes(x.league.id));
+      for (const id of Object.keys(NEW_NAMES)) if (!current.some((x) => x.league.id === Number(id))) failed.push(`${id} nu are sezon în curs`);
 
       for (const item of current) {
         const country = (item.country.name as string).replaceAll("-", " "), expected = NEW_LEAGUES[item.league.id];
         if (expected && expected !== country) { failed.push(`${item.league.id} e ${country}: ${item.league.name}, nu ${expected}`); continue; }
+        if (NEW_NAMES[item.league.id] && !NEW_NAMES[item.league.id].test(item.league.name)) { failed.push(`${item.league.id} e ${country}: ${item.league.name}, alt nume`); continue; }
         const now = item.seasons.find((s: any) => s.current), season: number = now.year;
         try {
           check(await db.from("leagues").upsert({
