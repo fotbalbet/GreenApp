@@ -178,11 +178,11 @@ function Tickets() {
           const x = legs[0], more = legs.length > 1, bad = badMix(legs, means(id));
           return (
             <div className="legs" key={id}>
-              {more && <span><Link href={`/meci/${id}`}><b>{x.name}</b></Link><br /><small>{when(x.kickoff)}</small></span>}
+              {more && <span><Link href={`/meci/${id}`}><b>{x.name}</b> ›</Link><br /><small>{when(x.kickoff)}</small></span>}
               {legs.map((l) => (
                 <div className="leg" key={l.pick}>
                   {more ? <span>{label(l.pick)} <b className="pct">{l.probability}%</b></span>
-                    : <span>{x.name}<br /><small>{when(x.kickoff)} · {label(x.pick)}</small> <b className="pct">{x.probability}%</b></span>}
+                    : <Link href={`/meci/${id}`} style={{ flex: 1, minWidth: 0 }}>{x.name} ›<br /><small>{when(x.kickoff)} · {label(x.pick)}</small> <b className="pct">{x.probability}%</b></Link>}
                   <button aria-label={`Scoate ${label(l.pick)}`} onClick={() => drop(l)}>✕</button>
                 </div>
               ))}
@@ -251,9 +251,9 @@ function Tickets() {
             const f = legs[0].fixtures;
             return (
               <div className="legs" key={id}>
-                <span><small>{f.leagues?.country}: {f.leagues?.name} · {when(f.kickoff)}</small><br />
-                  {f.home_name} – {f.away_name}
-                  {isLive(f) && <b style={{ color: "var(--red)" }}> {minute(f)} · {f.live_home}-{f.live_away}</b>}</span>
+                <Link href={`/meci/${id}`}><small>{f.leagues?.country}: {f.leagues?.name} · {when(f.kickoff)}</small><br />
+                  {f.home_name} – {f.away_name} ›
+                  {isLive(f) && <b style={{ color: "var(--red)" }}> {minute(f)} · {f.live_home}-{f.live_away}</b>}</Link>
                 {legs.map((i) => (
                   <div className="leg" key={i.id}><span><small>{label(i.pick)}</small>{i.probability != null && <> <b className="pct">{i.probability}%</b></>}</span><span style={{ flex: "none" }}>{mark(i)}</span></div>
                 ))}
